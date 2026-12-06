@@ -9,19 +9,19 @@ const TIPOS = ['Pregunta', 'Queja', 'Reclamo', 'Sugerencia', 'Devolución / Reem
 const FAQS = [
   {
     pregunta: '¿Cómo realizo una compra?',
-    respuesta: 'Explora el catálogo, agrega los productos al carrito y completa el pago con MercadoPago. Recibirás un correo de confirmación con los datos del vendedor para coordinar el envío.',
+    respuesta: 'Explora el catálogo, agrega los productos al carrito y envía la solicitud al vendedor. Luego coordina con él por chat el pago y la entrega.',
   },
   {
-    pregunta: '¿Cuáles son los métodos de pago aceptados?',
-    respuesta: 'Aceptamos pagos a través de MercadoPago, que incluye tarjetas de crédito, débito y transferencias bancarias.',
+    pregunta: '¿Cómo se paga?',
+    respuesta: 'MarketS no procesa pagos. El pago se acuerda directamente con el vendedor, por el medio que ambos prefieran.',
   },
   {
     pregunta: '¿Cómo puedo hacer seguimiento de mi pedido?',
-    respuesta: 'Ingresa a "Mi cuenta" → "Mis pedidos" para ver el estado de tus compras. Una vez pagado, coordina el envío directamente con el vendedor usando los datos que aparecen en el pedido.',
+    respuesta: 'Ingresa a "Mi cuenta" → "Mis pedidos" para ver el estado de tus compras y chatear con el vendedor para coordinar la entrega.',
   },
   {
     pregunta: '¿Puedo cancelar mi pedido?',
-    respuesta: 'Si tu pedido aún está en estado PENDIENTE, contáctanos a través de este formulario. Una vez confirmado el pago, comunícate directamente con el vendedor para acordar la cancelación.',
+    respuesta: 'Sí. Comunícate con el vendedor por el chat del pedido para acordar la cancelación; él la marcará como venta no realizada.',
   },
   {
     pregunta: '¿Cómo funciona el proceso de devolución?',

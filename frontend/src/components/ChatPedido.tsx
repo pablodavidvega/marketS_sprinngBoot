@@ -19,7 +19,7 @@ interface Props {
   pedidoId: number
   vendedorId: number
   // Resalta el input de mensaje (mismo azul primario del resto del sitio) cuando el comprador
-  // llega acá recién después de "Acordar pago con el vendedor" — el aviso ya no basta si no se
+  // llega acá recién después de "Enviar solicitud al vendedor" — el aviso ya no basta si no se
   // ve dónde escribir. Se apaga apenas el input recibe foco, para que no quede marcado después
   // de que ya lo usó.
   resaltarInput?: boolean

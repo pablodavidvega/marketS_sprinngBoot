@@ -171,11 +171,8 @@ export interface DetallePedido {
 export interface PedidoResponse {
   pedidoId: number
   estado: string
-  metodoPago?: string
   total: number
   fecha: string
-  paymentUrl?: string
-  preferenceId?: string
   detalles: DetallePedido[]
 }
 
@@ -293,7 +290,6 @@ export interface PedidoVendedorResponse {
   vendedorId: number
   fecha: string
   estado: string
-  metodoPago?: string
   compradorUsername: string
   compradorEmail: string
   compradorPhone: string

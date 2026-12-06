@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCarrito } from '../context/CarritoContext'
 import { useAuth } from '../context/AuthContext'
-import { crearPedido, type MetodoPago } from '../api/pedidos'
+import { crearPedido } from '../api/pedidos'
 import type { CarritoItem } from '../types'
 import { formatMoneda } from '../utils/formato'
 
@@ -45,54 +45,42 @@ function GrupoCarrito({ grupo, onPedidoAcordado }: { grupo: GrupoVendedor; onPed
   const { quitar, actualizar, limpiarVendedor } = useCarrito()
   const { isAuthenticated, hasRole } = useAuth()
   const navigate = useNavigate()
-  const [procesando, setProcesando] = useState<MetodoPago | null>(null)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const loading = procesando !== null
 
   // Administradores y moderadores no compran con su propia cuenta — evita el conflicto de
   // interés de moderar/administrar el marketplace y comprar en él a la vez.
   const bloqueadoPorRol = hasRole('ADMIN') || hasRole('MODERADOR')
 
-  async function handleCheckout(metodoPago: MetodoPago) {
+  // MarketS no procesa pagos: se envía una solicitud al vendedor y el pago y la entrega se
+  // acuerdan entre las partes por chat.
+  async function handleEnviarSolicitud() {
     if (!isAuthenticated) {
       navigate('/login')
       return
     }
     if (bloqueadoPorRol) return
     setError('')
-    setProcesando(metodoPago)
+    setLoading(true)
     try {
       const { data } = await crearPedido(
-        grupo.items.map(i => ({ productoId: i.productoId, cantidad: i.cantidad })),
-        metodoPago
+        grupo.items.map(i => ({ productoId: i.productoId, cantidad: i.cantidad }))
       )
       limpiarVendedor(grupo.vendedorId)
-      if (metodoPago !== 'MERCADOPAGO') {
-        onPedidoAcordado({ pedidoId: data.pedidoId, vendedorId: grupo.vendedorId })
-        return
-      }
-      navigate(`/pedidos/confirmacion?status=pendiente&pedido_id=${data.pedidoId}`, {
-        state: { paymentUrl: data.paymentUrl },
-      })
+      onPedidoAcordado({ pedidoId: data.pedidoId, vendedorId: grupo.vendedorId })
     } catch (err: unknown) {
-      const errData = (err as { response?: { data?: { mensaje?: string; error?: string; pedidoId?: number } } })?.response?.data
-      // El pedido se creó pero MercadoPago falló — navegar igual para poder simular pago
-      if (errData?.pedidoId) {
-        limpiarVendedor(grupo.vendedorId)
-        navigate(`/pedidos/confirmacion?status=pendiente&pedido_id=${errData.pedidoId}`)
-        return
-      }
-      setError(errData?.mensaje || errData?.error || 'Error al procesar el pedido. Intenta de nuevo.')
+      const errData = (err as { response?: { data?: { mensaje?: string; error?: string } } })?.response?.data
+      setError(errData?.mensaje || errData?.error || 'Error al enviar la solicitud. Intenta de nuevo.')
     } finally {
-      setProcesando(null)
+      setLoading(false)
     }
   }
 
-  function etiquetaBoton(base: string, metodo: MetodoPago) {
-    if (!isAuthenticated) return 'Ingresar para comprar'
+  function etiquetaBoton() {
+    if (!isAuthenticated) return 'Ingresar para contactar al vendedor'
     if (bloqueadoPorRol) return 'No disponible para tu rol'
-    if (procesando === metodo) return 'Procesando...'
-    return base
+    if (loading) return 'Enviando...'
+    return 'Enviar solicitud al vendedor'
   }
 
   return (
@@ -172,22 +160,16 @@ function GrupoCarrito({ grupo, onPedidoAcordado }: { grupo: GrupoVendedor; onPed
             </div>
           )}
 
-          <div className="flex flex-col gap-2">
-            <button
-              onClick={() => handleCheckout('MERCADOPAGO')}
-              disabled={loading || bloqueadoPorRol}
-              className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {etiquetaBoton('Pagar con MercadoPago', 'MERCADOPAGO')}
-            </button>
-            <button
-              onClick={() => handleCheckout('OTRO')}
-              disabled={loading || bloqueadoPorRol}
-              className="btn-accent w-full disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {etiquetaBoton('Acordar pago con el vendedor', 'OTRO')}
-            </button>
-          </div>
+          <button
+            onClick={handleEnviarSolicitud}
+            disabled={loading || bloqueadoPorRol}
+            className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {etiquetaBoton()}
+          </button>
+          <p className="text-xs text-gray-500 mt-2 text-center">
+            El pago y la entrega los acordás directamente con el vendedor por chat.
+          </p>
         </div>
       </div>
     </div>
@@ -221,10 +203,10 @@ function ModalPedidoAcordado({ pedido, onCerrar }: { pedido: PedidoConfirmado; o
           </svg>
         </div>
         <h3 id="pedido-confirmado-titulo" className="text-lg font-bold text-gray-800 mb-2">
-          ¡Pedido registrado!
+          ¡Solicitud enviada al vendedor!
         </h3>
         <p className="text-sm text-gray-500 mb-6">
-          Acuerda el pago y la entrega directamente con el vendedor por chat desde
+          Coordiná el pago y la entrega directamente con el vendedor por chat desde
           "Mis pedidos".
         </p>
         <button onClick={irAMisPedidos} className="btn-primary w-full">
@@ -237,7 +219,7 @@ function ModalPedidoAcordado({ pedido, onCerrar }: { pedido: PedidoConfirmado; o
 
 export default function CarritoPage() {
   const { items, total } = useCarrito()
-  // Vive acá y no en GrupoCarrito: al acordar el pago se limpia el carrito de ese vendedor, y si
+  // Vive acá y no en GrupoCarrito: al enviar la solicitud se limpia el carrito de ese vendedor, y si
   // era el único grupo, `items` queda vacío y este componente re-renderiza al estado "carrito
   // vacío" — desmontando GrupoCarrito (y el modal) antes de que el comprador llegue a verlo.
   const [pedidoConfirmado, setPedidoConfirmado] = useState<PedidoConfirmado | null>(null)

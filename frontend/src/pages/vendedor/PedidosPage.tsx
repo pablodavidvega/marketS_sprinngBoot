@@ -267,11 +267,11 @@ export default function PedidosVendedorPage() {
                     <EncuentroPedido pedidoId={pedido.pedidoId} vendedorId={pedido.vendedorId} />
                   </div>
 
-                  {/* Venta acordada por fuera de la app: el vendedor confirma si se concretó */}
+                  {/* El vendedor confirma si la venta acordada con el comprador se concretó */}
                   {pedido.estado === 'ACORDADO_EXTERNO' && !pedido.yaResolviMiParte && (
                     <div className="border-t border-gray-100 pt-4">
                       <p className="text-sm text-gray-500 mb-3">
-                        Este pedido se acordó por fuera de la app ({pedido.metodoPago?.toLowerCase()}). Confirma si la venta se realizó.
+                        Coordiná el pago y la entrega con el comprador por chat. Cuando termine, confirma si la venta se realizó.
                       </p>
                       <div className="flex gap-3">
                         <button

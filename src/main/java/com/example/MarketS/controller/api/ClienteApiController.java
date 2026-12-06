@@ -99,16 +99,16 @@ public class ClienteApiController {
 
         List<PedidoResponseDTO> pedidos = pedidosEntidad
                 .stream()
-                .map(p -> PedidoResponseDTO.from(p, null, null, vendedorUsernames))
+                .map(p -> PedidoResponseDTO.from(p, vendedorUsernames))
                 .toList();
 
         double gastoTotal = pedidos.stream()
-                .filter(p -> "PAGADO".equals(p.getEstado()))
+                .filter(p -> "COMPLETADO_EXTERNO".equals(p.getEstado()))
                 .mapToDouble(PedidoResponseDTO::getTotal)
                 .sum();
 
         long pedidosPagados = pedidos.stream()
-                .filter(p -> "PAGADO".equals(p.getEstado()))
+                .filter(p -> "COMPLETADO_EXTERNO".equals(p.getEstado()))
                 .count();
 
         List<PedidoResponseDTO> recientes = pedidos.stream()
@@ -152,10 +152,6 @@ public class ClienteApiController {
         usuario.setRol(rolVendedor);
         userService.guardar(usuario);
 
-        emailService.enviarGuiaMercadoPago(usuario.getEmail(), usuario.getUsername());
-        notificacionService.crear(usuario,
-                "Ya sos vendedor en MarketS. Configurá tu cuenta de MercadoPago para poder cobrar tus ventas.",
-                "VENDEDOR_CONFIGURAR_MP", null);
 
         Authentication authStub = new UsernamePasswordAuthenticationToken(
                 usuario.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_VENDEDOR")));

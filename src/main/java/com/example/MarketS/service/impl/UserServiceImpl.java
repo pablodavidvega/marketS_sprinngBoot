@@ -199,15 +199,6 @@ public class UserServiceImpl implements UserService {
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
 
-        // Solo si REALMENTE pasa a ser vendedor recién ahora (no en cada guardado si ya lo
-        // era) — mismo aviso que recibe alguien que se registra como vendedor o usa
-        // "Convertirme en vendedor" (ver AuthApiController.registro / ClienteApiController.convertirVendedor).
-        if (!"ROLE_VENDEDOR".equals(rolActual) && "ROLE_VENDEDOR".equals(nuevoRol.getRolname())) {
-            emailService.enviarGuiaMercadoPago(user.getEmail(), user.getUsername());
-            notificacionService.crear(user,
-                    "Ahora sos vendedor en MarketS. Configurá tu cuenta de MercadoPago para poder cobrar tus ventas.",
-                    "VENDEDOR_CONFIGURAR_MP", null);
-        }
 
         return user;
     }

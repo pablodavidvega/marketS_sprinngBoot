@@ -212,12 +212,6 @@ public class GoogleAuthApiController {
         }
 
         emailService.enviarBienvenida(creado.getEmail(), creado.getUsername(), rol.getRolname());
-        if ("VENDEDOR".equals(tipoRol)) {
-            emailService.enviarGuiaMercadoPago(creado.getEmail(), creado.getUsername());
-            notificacionService.crear(creado,
-                    "Ya sos vendedor en MarketS. Configurá tu cuenta de MercadoPago para poder cobrar tus ventas.",
-                    "VENDEDOR_CONFIGURAR_MP", null);
-        }
         return emitirCookieYResponder(creado, response);
     }
 

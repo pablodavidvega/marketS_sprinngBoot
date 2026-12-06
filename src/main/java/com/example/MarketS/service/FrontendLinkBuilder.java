@@ -26,13 +26,6 @@ public class FrontendLinkBuilder {
         return frontendUrl + "/productos/" + productoId + "?foco=preguntas";
     }
 
-    public String mercadoPagoConectado(boolean exito) {
-        return frontendUrl + "/vendedor/pagos?conectado=" + exito;
-    }
-
-    public String conectarMercadoPago() {
-        return frontendUrl + "/vendedor/pagos";
-    }
 
     // Destino del correo de bienvenida: el panel propio de cada rol (mismo mapeo que
     // EditarPerfilPage#VOLVER_POR_ROL). ADMIN/MODERADOR no se autoregistran hoy (ver

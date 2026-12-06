@@ -19,16 +19,12 @@ const RegistroPage = lazy(() => import('./pages/RegistroPage'))
 const CompletarRegistroGooglePage = lazy(() => import('./pages/CompletarRegistroGooglePage'))
 const DetallePage = lazy(() => import('./pages/DetallePage'))
 const CarritoPage = lazy(() => import('./pages/CarritoPage'))
-const ConfirmacionPage = lazy(() => import('./pages/pedidos/ConfirmacionPage'))
-const PagoPendientePage = lazy(() => import('./pages/pedidos/PagoPendientePage'))
-const PagoFallidoPage = lazy(() => import('./pages/pedidos/PagoFallidoPage'))
 const ClienteDashboardPage = lazy(() => import('./pages/cliente/DashboardPage'))
 const VendedorDashboardPage = lazy(() => import('./pages/vendedor/DashboardPage'))
 const VendedorProductosPage = lazy(() => import('./pages/vendedor/ProductosPage'))
 const VendedorPedidosPage = lazy(() => import('./pages/vendedor/PedidosPage'))
 const VendedorReportesPage = lazy(() => import('./pages/vendedor/ReportesPage'))
 const CargaMasivaPage = lazy(() => import('./pages/vendedor/CargaMasivaPage'))
-const VendedorMercadoPagoPage = lazy(() => import('./pages/vendedor/MercadoPagoPage'))
 const EditarPerfilPage = lazy(() => import('./pages/EditarPerfilPage'))
 const VenderPage = lazy(() => import('./pages/VenderPage'))
 const AdminDashboardPage = lazy(() => import('./pages/admin/DashboardPage'))
@@ -83,9 +79,6 @@ export default function App() {
           <Route path="/productos/recientes" element={<UltimosProductosPage />} />
           <Route path="/productos/:id" element={<DetallePage />} />
           <Route path="/carrito" element={<CarritoPage />} />
-          <Route path="/pedidos/confirmacion" element={<ConfirmacionPage />} />
-          <Route path="/pagos/pendiente" element={<PagoPendientePage />} />
-          <Route path="/pagos/fallo" element={<PagoFallidoPage />} />
           <Route path="/soporte" element={<ServicioClientePage />} />
           <Route path="/terminos" element={<TerminosPage />} />
           <Route path="/novedades/baja" element={<NovedadesBajaPage />} />
@@ -178,14 +171,6 @@ export default function App() {
             element={
               <ProtectedRoute roles={['VENDEDOR']}>
                 <CargaMasivaPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/vendedor/pagos"
-            element={
-              <ProtectedRoute roles={['VENDEDOR']}>
-                <VendedorMercadoPagoPage />
               </ProtectedRoute>
             }
           />

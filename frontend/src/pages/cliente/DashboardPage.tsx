@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getDashboardCliente } from '../../api/usuario'
-import { getMisPedidos, confirmarRecepcion, type MisPedidosResponse } from '../../api/pedidos'
+import { getMisPedidos, type MisPedidosResponse } from '../../api/pedidos'
 import { crearResena } from '../../api/productos'
 import ChatPedido from '../../components/ChatPedido'
 import EncuentroPedido from '../../components/EncuentroPedido'
@@ -13,8 +13,8 @@ import { ESTADO_COLOR, ESTADO_LABEL, ESTADO_LABEL_INFO, ESTADO_LEYENDA } from '.
 import { formatMoneda } from '../../utils/formato'
 
 // Mismo criterio que ResenaApiController/PedidoApiController.calificarComprador: estados que
-// representan una venta concretada (por MercadoPago o por fuera de la app).
-const ESTADOS_RESENABLES = ['PAGADO', 'RECIBIDO', 'COMPLETADO_EXTERNO']
+// representan una venta concretada. RECIBIDO se mantiene por pedidos históricos.
+const ESTADOS_RESENABLES = ['RECIBIDO', 'COMPLETADO_EXTERNO']
 
 export default function ClienteDashboardPage() {
   const [searchParams] = useSearchParams()
@@ -27,7 +27,6 @@ export default function ClienteDashboardPage() {
   const [pagina, setPagina] = useState(0)
   const [loadingPedidos, setLoadingPedidos] = useState(true)
   const [expandido, setExpandido] = useState<number | null>(null)
-  const [confirmando, setConfirmando] = useState<number | null>(null)
   const [chatAbierto, setChatAbierto] = useState<string | null>(null)
   // Son solo 7 estados agrupados (ver ESTADO_LEYENDA) — se puede empezar desplegado sin abrumar.
   const [mostrarLeyenda, setMostrarLeyenda] = useState(true)
@@ -112,19 +111,6 @@ export default function ClienteDashboardPage() {
     setTimeout(intentarScroll, 50)
   }, [loadingPedidos, loadingResumen, pedidos, searchParams])
 
-  async function handleConfirmarRecepcion(pedidoId: number) {
-    setConfirmando(pedidoId)
-    try {
-      await confirmarRecepcion(pedidoId)
-      setPedidosData(prev => prev ? {
-        ...prev,
-        contenido: prev.contenido.map(p => p.pedidoId === pedidoId ? { ...p, estado: 'RECIBIDO' } : p),
-      } : prev)
-    } finally {
-      setConfirmando(null)
-    }
-  }
-
   async function handleEnviarResena(key: string, productoId: number, e: React.FormEvent) {
     e.preventDefault()
     const datos = formData[key] ?? { calificacion: 0, comentario: '' }
@@ -168,7 +154,7 @@ export default function ClienteDashboardPage() {
         </div>
         <div className="card text-center">
           <p className="text-3xl font-bold text-green-600">{resumen.pedidosPagados}</p>
-          <p className="text-sm text-gray-500 mt-1">Pedidos pagados</p>
+          <p className="text-sm text-gray-500 mt-1">Compras realizadas</p>
         </div>
         <div className="card text-center">
           <p className="text-3xl font-bold text-primary-600">{formatMoneda(resumen.gastoTotal)}</p>
@@ -417,38 +403,10 @@ export default function ClienteDashboardPage() {
                     )
                   })}
 
-                  {pedido.paymentUrl && pedido.estado === 'PENDIENTE' && (
-                    <div className="mt-4 pt-4 border-t border-gray-100">
-                      <a
-                        href={pedido.paymentUrl}
-                        className="btn-primary w-full text-center block"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Pagar con MercadoPago
-                      </a>
-                    </div>
-                  )}
-
-                  {pedido.estado === 'PAGADO' && (
-                    <div className="mt-4 pt-4 border-t border-gray-100">
-                      <p className="text-sm text-gray-500 mb-3">
-                        ¿Ya recibiste tu pedido? Confirma la recepción para cerrar la compra.
-                      </p>
-                      <button
-                        onClick={() => handleConfirmarRecepcion(pedido.pedidoId)}
-                        disabled={confirmando === pedido.pedidoId}
-                        className="btn-primary w-full"
-                      >
-                        {confirmando === pedido.pedidoId ? 'Confirmando...' : 'Confirmar recepción'}
-                      </button>
-                    </div>
-                  )}
-
                   {pedido.estado === 'ACORDADO_EXTERNO' && (
                     <div className="mt-4 pt-4 border-t border-gray-100">
                       <p className="text-sm text-gray-500">
-                        Acordaste el pago por fuera de la app ({pedido.metodoPago?.toLowerCase()}). Coordina la entrega con el vendedor por chat; él confirmará cuando la venta se concrete.
+                        Coordiná el pago y la entrega con el vendedor por chat; él confirmará cuando la venta se concrete.
                       </p>
                     </div>
                   )}

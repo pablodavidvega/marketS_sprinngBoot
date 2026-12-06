@@ -6,9 +6,6 @@ export interface CrearPedidoItem {
   cantidad: number
 }
 
-// MERCADOPAGO (default) o un acuerdo externo: EFECTIVO, TRANSFERENCIA, NEQUI, OTRO
-export type MetodoPago = 'MERCADOPAGO' | 'EFECTIVO' | 'TRANSFERENCIA' | 'NEQUI' | 'OTRO'
-
 // Envoltorio de paginación de /api/pedidos/mis-pedidos y /api/vendedor/pedidos — mismo formato
 // que el resto de listados paginados del backend (ver ModeradorApiController.pedidos).
 export interface MisPedidosResponse {
@@ -25,8 +22,10 @@ export interface PedidosVendedorResponse {
   totalElementos: number
 }
 
-export const crearPedido = (items: CrearPedidoItem[], metodoPago?: MetodoPago) =>
-  api.post<PedidoResponse>('/api/pedidos', { items, metodoPago })
+// Envía una solicitud de compra al vendedor: MarketS no procesa pagos, el pago y la entrega se
+// acuerdan entre comprador y vendedor.
+export const crearPedido = (items: CrearPedidoItem[]) =>
+  api.post<PedidoResponse>('/api/pedidos', { items })
 
 export const getPedido = (id: number) =>
   api.get<PedidoResponse>(`/api/pedidos/${id}`)
@@ -36,9 +35,6 @@ export const getMisPedidos = (page = 0, size = 30) =>
 
 export const getPedidosVendedor = (page = 0, size = 30) =>
   api.get<PedidosVendedorResponse>('/api/vendedor/pedidos', { params: { page, size } })
-
-export const confirmarRecepcion = (id: number) =>
-  api.patch<{ mensaje: string; estado: string }>(`/api/pedidos/${id}/confirmar-recepcion`)
 
 export const marcarCompletado = (id: number) =>
   api.patch<{ mensaje: string; estado: string }>(`/api/pedidos/${id}/marcar-completado`)

@@ -15,11 +15,8 @@ public class PedidoResponseDTO {
 
     private Long pedidoId;
     private String estado;
-    private String metodoPago;
     private Double total;
     private LocalDateTime fecha;
-    private String paymentUrl;
-    private String preferenceId;
     private List<DetalleDTO> detalles;
 
     @Getter
@@ -37,27 +34,22 @@ public class PedidoResponseDTO {
     }
 
     public static PedidoResponseDTO from(Pedido pedido) {
-        return from(pedido, null, null);
-    }
-
-    public static PedidoResponseDTO from(Pedido pedido, String paymentUrl, String preferenceId) {
-        return from(pedido, paymentUrl, preferenceId, null);
+        return from(pedido, null);
     }
 
     // Variante para listados (ver PedidoApiController.misPedidos / ClienteApiController.dashboard):
     // recibe los usernames de vendedores ya resueltos en batch en vez de tocar
     // d.getProducto().getVendedor().getUsername(), que cargaría el User completo y dispararía
     // una consulta extra por cada vendedor distinto (ver Producto.vendedor).
-    public static PedidoResponseDTO from(Pedido pedido, String paymentUrl, String preferenceId,
-                                          Map<Long, String> vendedorUsernames) {
-        return from(pedido, paymentUrl, preferenceId, vendedorUsernames, null);
+    public static PedidoResponseDTO from(Pedido pedido, Map<Long, String> vendedorUsernames) {
+        return from(pedido, vendedorUsernames, null);
     }
 
     // Variante con estado de reseña por producto (ver PedidoApiController.misPedidos): permite
     // mostrar el botón "Calificar" en la vista de pedidos sin que el comprador tenga que volver
     // al detalle del producto — misma reseña de producto de siempre (Resena), un solo botón que
     // ya la alimenta.
-    public static PedidoResponseDTO from(Pedido pedido, String paymentUrl, String preferenceId,
+    public static PedidoResponseDTO from(Pedido pedido,
                                           Map<Long, String> vendedorUsernames, Set<Long> productosResenados) {
         List<DetalleDTO> detalles = pedido.getDetalles() != null
                 ? pedido.getDetalles().stream().map(d -> {
@@ -83,11 +75,8 @@ public class PedidoResponseDTO {
         return PedidoResponseDTO.builder()
                 .pedidoId(pedido.getId())
                 .estado(pedido.getEstado())
-                .metodoPago(pedido.getMetodoPago())
                 .total(pedido.getTotal())
                 .fecha(pedido.getFecha())
-                .paymentUrl(paymentUrl)
-                .preferenceId(preferenceId)
                 .detalles(detalles)
                 .build();
     }

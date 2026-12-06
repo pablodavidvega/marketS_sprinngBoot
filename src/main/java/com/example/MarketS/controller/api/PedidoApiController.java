@@ -17,23 +17,17 @@ import com.example.MarketS.repository.ResolucionVentaExternaRepository;
 import com.example.MarketS.repository.UserRepository;
 import com.example.MarketS.service.EmailService;
 import com.example.MarketS.service.FrontendLinkBuilder;
-import com.example.MarketS.service.MercadoPagoOAuthService;
-import com.example.MarketS.service.MercadoPagoService;
 import com.example.MarketS.service.NotificacionService;
 import com.example.MarketS.service.PedidoService;
 import com.example.MarketS.service.ProductoService;
 import com.example.MarketS.security.UsuarioPrincipal;
 import jakarta.validation.Valid;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -45,20 +39,10 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/pedidos")
 public class PedidoApiController {
 
-    private static final Logger log = LoggerFactory.getLogger(PedidoApiController.class);
 
-    @Value("${app.url:http://localhost:8081}")
-    private String appUrl;
-
-    @Value("${app.frontend.url:http://localhost:3000}")
-    private String frontendUrl;
-
-    private static final Set<String> METODOS_EXTERNOS = Set.of("EFECTIVO", "TRANSFERENCIA", "NEQUI", "OTRO");
 
     private final PedidoService pedidoService;
     private final PedidoRepository pedidoRepository;
-    private final MercadoPagoService mercadoPagoService;
-    private final MercadoPagoOAuthService mercadoPagoOAuthService;
     private final ProductoService productoService;
     private final NotificacionService notificacionService;
     private final EmailService emailService;
@@ -70,8 +54,6 @@ public class PedidoApiController {
 
     public PedidoApiController(PedidoService pedidoService,
                                 PedidoRepository pedidoRepository,
-                                MercadoPagoService mercadoPagoService,
-                                MercadoPagoOAuthService mercadoPagoOAuthService,
                                 ProductoService productoService,
                                 NotificacionService notificacionService,
                                 EmailService emailService,
@@ -82,8 +64,6 @@ public class PedidoApiController {
                                 FrontendLinkBuilder frontendLinkBuilder) {
         this.pedidoService = pedidoService;
         this.pedidoRepository = pedidoRepository;
-        this.mercadoPagoService = mercadoPagoService;
-        this.mercadoPagoOAuthService = mercadoPagoOAuthService;
         this.productoService = productoService;
         this.notificacionService = notificacionService;
         this.emailService = emailService;
@@ -110,7 +90,9 @@ public class PedidoApiController {
         return resultado;
     }
 
-    // POST /api/pedidos — crea pedido y devuelve URL de pago de MercadoPago
+    // POST /api/pedidos — registra una solicitud de compra al vendedor. MarketS ya no procesa
+    // pagos: el pago y la entrega se acuerdan directamente entre comprador y vendedor (chat y
+    // encuentros), y el vendedor marca después si la venta se concretó o no.
     @PostMapping
     public ResponseEntity<?> crearPedido(@Valid @RequestBody CrearPedidoRequestDTO request,
                                           Authentication auth) {
@@ -125,28 +107,6 @@ public class PedidoApiController {
             throw new SolicitudInvalidaException("Los administradores y moderadores no pueden realizar compras con su cuenta.");
         }
 
-        String metodoPago = request.getMetodoPago();
-        boolean esAcuerdoExterno = metodoPago != null && METODOS_EXTERNOS.contains(metodoPago.toUpperCase());
-
-        // El pago va directo a la cuenta de MercadoPago del vendedor (ver
-        // MercadoPagoOAuthService) — si no la conectó, no hay a dónde mandar el dinero. Se valida
-        // ANTES de crear el pedido: hacerlo después (como antes) ya disparaba el correo +
-        // notificación de "pedido creado" para una compra que nunca pudo procesarse, y encima
-        // dejaba un pedido RECHAZADO fantasma en el historial del comprador y del vendedor. El
-        // carrito es de un solo vendedor (ver PedidoService.crearPedido), así que alcanza con
-        // resolver el vendedor del primer ítem.
-        String accessTokenVendedor = null;
-        if (!esAcuerdoExterno) {
-            User vendedorCarrito = productoService.obtenerProductoPorId(request.getItems().get(0).getProductoId()).getVendedor();
-            accessTokenVendedor = vendedorCarrito != null
-                    ? mercadoPagoOAuthService.obtenerAccessTokenVigente(vendedorCarrito).orElse(null)
-                    : null;
-            if (accessTokenVendedor == null) {
-                throw new SolicitudInvalidaException(
-                        "Este vendedor no tiene MercadoPago conectado. Elige un acuerdo externo (efectivo, transferencia, Nequi, otro) para completar la compra.");
-            }
-        }
-
         // Convertir DTO a Map<Integer, Integer> que espera PedidoService
         Map<Integer, Integer> carrito = request.getItems().stream()
                 .collect(Collectors.toMap(
@@ -156,60 +116,12 @@ public class PedidoApiController {
 
         Pedido pedido = pedidoService.crearPedido(usuario, carrito);
 
-        if (esAcuerdoExterno) {
-            return crearPedidoConAcuerdoExterno(pedido, metodoPago.toUpperCase());
-        }
-
-        // Generar preferencia de MercadoPago con back_urls al frontend React
-        String successUrl  = appUrl + "/api/pedidos/mp/exito?pedidoId=" + pedido.getId();
-        String failureUrl  = appUrl + "/api/pedidos/mp/fallo?pedidoId=" + pedido.getId();
-        String pendingUrl  = appUrl + "/api/pedidos/mp/pendiente?pedidoId=" + pedido.getId();
-
-        Map<String, Object> mpResult = mercadoPagoService.crearPreferencia(
-                pedido.getId(),
-                pedido.getTotal(),
-                "Compra MarketS - Pedido #" + pedido.getId(),
-                usuario.getEmail(),
-                successUrl, failureUrl, pendingUrl,
-                accessTokenVendedor
-        );
-
-        if (!Boolean.TRUE.equals(mpResult.get("success"))) {
-            String mpError = mpResult.containsKey("error") ? (String) mpResult.get("error") : "Error desconocido";
-            System.err.println("ERROR MercadoPago al crear preferencia: " + mpError);
-            System.err.println("Detalle respuesta MP: " + mpResult);
-
-            // No se pudo iniciar el pago: el pedido no queda como PENDIENTE fantasma ni se avisa
-            // "pedido creado" para una compra que nunca tuvo forma de pagarse — se marca
-            // RECHAZADO y se reutiliza el mismo aviso que recibe un pago rechazado por MP,
-            // que ya invita a intentar de nuevo desde el carrito.
-            pedido.setEstado("RECHAZADO");
-            pedidoRepository.save(pedido);
-            restaurarStockPedido(pedido);
-            notificarPagoRechazado(pedido);
-
-            return ResponseEntity.status(500).body(Map.of(
-                    "mensaje", "No se pudo iniciar el pago: " + mpError,
-                    "pedidoId", pedido.getId()
-            ));
-        }
-
-        String paymentUrl   = (String) mpResult.get("paymentUrl");
-        String preferenceId = (String) mpResult.get("preferenceId");
-
-        pedido.setEstado("PROCESANDO_PAGO");
-        pedidoRepository.save(pedido);
-        notificarPedidoConfirmado(pedido);
-
-        Map<Long, String> vendedorUsernames = resolverVendedorUsernames(List.of(pedido));
-        return ResponseEntity.ok(PedidoResponseDTO.from(pedido, paymentUrl, preferenceId, vendedorUsernames));
+        return registrarAcuerdoConVendedor(pedido);
     }
 
     // Avisa "pedido creado" al comprador (correo + notificación in-app) y "nuevo pedido" a cada
     // vendedor afectado (notificación in-app + correo) — se llama recién cuando ya se sabe que
-    // el pedido tiene una forma válida de pagarse (preferencia de MercadoPago creada, o acuerdo
-    // externo registrado). Antes esto se disparaba al crear la fila del pedido, sin saber
-    // todavía si el pago iba a poder iniciarse (ver PedidoService.crearPedido).
+    // el pedido quedó registrado como acuerdo directo con el vendedor.
     private void notificarPedidoConfirmado(Pedido pedido) {
         User comprador = pedido.getUsuario();
         if (comprador.getEmail() != null && !comprador.getEmail().isBlank()) {
@@ -252,10 +164,9 @@ public class PedidoApiController {
         });
     }
 
-    // La venta se acordó por fuera de la app (efectivo, transferencia, Nequi, etc.): no se genera
-    // link de pago, el pedido queda a la espera de que el vendedor confirme si se concretó o no.
-    private ResponseEntity<?> crearPedidoConAcuerdoExterno(Pedido pedido, String metodoPago) {
-        pedido.setMetodoPago(metodoPago);
+    // La venta se acuerda directamente entre comprador y vendedor: el pedido queda a la espera de
+    // que el vendedor confirme si se concretó o no.
+    private ResponseEntity<?> registrarAcuerdoConVendedor(Pedido pedido) {
         pedido.setEstado("ACORDADO_EXTERNO");
         pedidoRepository.save(pedido);
         // Aviso genérico de "pedido creado" (comprador) + "nuevo pedido" (vendedores) — recién
@@ -275,30 +186,29 @@ public class PedidoApiController {
             if (vendedor.getEmail() != null && !vendedor.getEmail().isBlank()) {
                 emailService.enviarCorreo(
                         vendedor.getEmail(),
-                        "Nuevo pedido acordado por fuera de la app - MarketS",
-                        "Tienes un pedido #" + pedido.getId() + " con pago acordado por fuera de la app (" + metodoPago + ").\n" +
-                                "Cuando se concrete o no la venta, márcalo desde tu panel de pedidos recibidos." +
+                        "Nueva solicitud de compra - MarketS",
+                        "Tienes una nueva solicitud de compra (pedido #" + pedido.getId() + ").\n" +
+                                "Coordiná el pago y la entrega con el comprador por chat. Cuando se concrete o no la venta, márcalo desde tu panel de pedidos recibidos." +
                                 "\n\nVer en MarketS: " + frontendLinkBuilder.pedido(true, pedido.getId())
                 );
             }
         });
 
         // El comprador ya recibió el correo genérico de "pedido creado" (notificarPedidoConfirmado,
-        // arriba), pero ese no menciona el método de pago ni que falta coordinar con el vendedor.
-        // Este correo aparte lo mantiene al tanto de esa parte específica del flujo.
+        // arriba); este correo aparte le explica que falta coordinar pago y entrega con el vendedor.
         User comprador = pedido.getUsuario();
         if (comprador.getEmail() != null && !comprador.getEmail().isBlank()) {
             emailService.enviarCorreo(
                     comprador.getEmail(),
-                    "Tu pedido #" + pedido.getId() + " quedó acordado por fuera de la app - MarketS",
-                    "Tu pedido #" + pedido.getId() + " se registró con pago acordado por fuera de la app (" + metodoPago + ").\n" +
-                            "Coordiná la entrega y el pago con el vendedor por chat; una vez que se concrete, el vendedor lo marcará desde su panel." +
+                    "Tu solicitud de compra #" + pedido.getId() + " fue enviada al vendedor - MarketS",
+                    "Tu solicitud de compra #" + pedido.getId() + " fue enviada al vendedor.\n" +
+                            "Coordiná el pago y la entrega con el vendedor por chat; una vez que se concrete, el vendedor lo marcará desde su panel." +
                             "\n\nVer en MarketS: " + frontendLinkBuilder.pedido(false, pedido.getId())
             );
         }
 
         Map<Long, String> vendedorUsernames = resolverVendedorUsernames(List.of(pedido));
-        return ResponseEntity.ok(PedidoResponseDTO.from(pedido, null, null, vendedorUsernames));
+        return ResponseEntity.ok(PedidoResponseDTO.from(pedido, vendedorUsernames));
     }
 
     // GET /api/pedidos/{id} — detalle de un pedido (solo el dueño)
@@ -308,7 +218,7 @@ public class PedidoApiController {
         Pedido pedido = pedidoRepository.findByIdWithDetalles(id)
                 .filter(p -> p.getUsuario().getId().equals(usuario.getId()))
                 .orElseThrow(() -> new RecursoNoEncontradoException("Pedido no encontrado"));
-        return ResponseEntity.ok(PedidoResponseDTO.from(pedido, null, null, resolverVendedorUsernames(List.of(pedido))));
+        return ResponseEntity.ok(PedidoResponseDTO.from(pedido, resolverVendedorUsernames(List.of(pedido))));
     }
 
     // GET /api/pedidos/mis-pedidos?page=0&size=30 — historial paginado del usuario autenticado.
@@ -352,7 +262,7 @@ public class PedidoApiController {
 
         List<PedidoResponseDTO> contenido = pedidosEntidad
                 .stream()
-                .map(p -> PedidoResponseDTO.from(p, null, null, vendedorUsernames, productosResenados))
+                .map(p -> PedidoResponseDTO.from(p, vendedorUsernames, productosResenados))
                 .toList();
 
         return ResponseEntity.ok(Map.of(
@@ -363,46 +273,8 @@ public class PedidoApiController {
         ));
     }
 
-    // PATCH /api/pedidos/{id}/confirmar-recepcion — el cliente confirma que recibió el producto
-    @PatchMapping("/{id}/confirmar-recepcion")
-    public ResponseEntity<?> confirmarRecepcion(@PathVariable Long id, Authentication auth) {
-        User usuario = resolverUsuario(auth);
-        Pedido pedido = pedidoRepository.findByIdWithDetalles(id).orElse(null);
-
-        if (pedido == null) throw new RecursoNoEncontradoException("Pedido no encontrado");
-        if (!pedido.getUsuario().getId().equals(usuario.getId()))
-            throw new NoAutorizadoException("No autorizado");
-        if (!"PAGADO".equals(pedido.getEstado()))
-            throw new SolicitudInvalidaException("Solo se puede confirmar recepción de pedidos pagados");
-
-        pedido.setEstado("RECIBIDO");
-        pedidoRepository.save(pedido);
-
-        // Avisar a cada vendedor involucrado: antes nadie se enteraba de que el comprador
-        // confirmó la recepción.
-        List<Long> vendedorIds = pedido.getDetalles().stream()
-                .map(d -> d.getProducto().getVendedor())
-                .filter(java.util.Objects::nonNull)
-                .map(User::getId)
-                .distinct()
-                .toList();
-        userRepository.findAllById(vendedorIds).forEach(vendedor -> {
-            notificacionService.crear(vendedor,
-                    usuario.getUsername() + " confirmó la recepción del pedido #" + id + ".",
-                    "PEDIDO_RECIBIDO", id);
-            if (vendedor.getEmail() != null && !vendedor.getEmail().isBlank()) {
-                emailService.enviarCorreo(vendedor.getEmail(),
-                        "El comprador confirmó la recepción del pedido #" + id + " - MarketS",
-                        usuario.getUsername() + " confirmó que recibió su pedido #" + id + "."
-                                + "\n\nVer en MarketS: " + frontendLinkBuilder.pedido(true, id));
-            }
-        });
-
-        return ResponseEntity.ok(Map.of("mensaje", "Recepción confirmada", "estado", "RECIBIDO"));
-    }
-
     // -------------------------------------------------------------------------
-    // Confirmación manual de ventas acordadas por fuera de la app (efectivo, transferencia, etc.)
+    // Confirmación de ventas acordadas directamente entre comprador y vendedor
     // -------------------------------------------------------------------------
 
     // PATCH /api/pedidos/{id}/marcar-completado — el vendedor confirma que la venta externa se concretó
@@ -442,8 +314,8 @@ public class PedidoApiController {
             throw new NoAutorizadoException("No autorizado");
         }
 
-        if (!METODOS_EXTERNOS.contains(pedido.getMetodoPago())) {
-            throw new SolicitudInvalidaException("Este pedido no es un acuerdo externo");
+        if (!"ACORDADO_EXTERNO".equals(pedido.getEstado())) {
+            throw new SolicitudInvalidaException("Este pedido ya fue resuelto");
         }
 
         // El admin resuelve en nombre de TODOS los vendedores del pedido a la vez (no hay forma
@@ -527,10 +399,9 @@ public class PedidoApiController {
             throw new NoAutorizadoException("No autorizado");
         }
 
-        // Para MercadoPago alcanza con el estado global (RECIBIDO no depende de otros
-        // vendedores). Para acuerdos externos con varios vendedores, Pedido.estado puede seguir
-        // en ACORDADO_EXTERNO mientras otro vendedor no resuelve la suya — lo que importa es si
-        // ESTE vendedor ya completó su propia parte (ver ResolucionVentaExterna).
+        // Con varios vendedores, Pedido.estado puede seguir en ACORDADO_EXTERNO mientras otro
+        // vendedor no resuelve la suya — lo que importa es si ESTE vendedor ya completó su propia
+        // parte (ver ResolucionVentaExterna). RECIBIDO se mantiene por pedidos históricos.
         boolean completoSuParte = resolucionVentaExternaRepository.findByPedidoIdAndVendedorId(id, vendedor.getId())
                 .map(ResolucionVentaExterna::isCompletado)
                 .orElse(false);
@@ -568,239 +439,9 @@ public class PedidoApiController {
         return ResponseEntity.ok(Map.of("mensaje", "Calificación registrada"));
     }
 
-    // -------------------------------------------------------------------------
-    // Callbacks de MercadoPago — públicos, el browser del usuario aterriza aquí
-    // y el backend procesa el estado antes de redirigir al frontend React.
-    // -------------------------------------------------------------------------
-
-    @GetMapping("/mp/exito")
-    public ResponseEntity<Void> mpExito(@RequestParam Map<String, String> params,
-                                         @RequestParam(required = false) Long pedidoId) {
-        Long id = resolverPedidoId(params, pedidoId);
-        if (id != null && verificarPagoAprobado(params, id)) {
-            actualizarEstado(id, params, "approved");
-        }
-        return redirigirFrontend(id, "approved");
-    }
-
-    @GetMapping("/mp/pendiente")
-    public ResponseEntity<Void> mpPendiente(@RequestParam Map<String, String> params,
-                                             @RequestParam(required = false) Long pedidoId) {
-        Long id = resolverPedidoId(params, pedidoId);
-        if (id != null && verificarPagoConMP(params, id, "pending")) {
-            pedidoRepository.findById(id).ifPresent(p -> {
-                p.setEstado("PENDIENTE_PAGO");
-                pedidoRepository.save(p);
-                notificarPagoPendiente(p);
-            });
-        }
-        return redirigirFrontend(id, "pending");
-    }
-
-    @GetMapping("/mp/fallo")
-    public ResponseEntity<Void> mpFallo(@RequestParam Map<String, String> params,
-                                         @RequestParam(required = false) Long pedidoId) {
-        Long id = resolverPedidoId(params, pedidoId);
-        if (id != null && verificarPagoConMP(params, id, "rejected")) {
-            pedidoRepository.findByIdWithDetalles(id).ifPresent(p -> {
-                // UPDATE atómico condicionado: evita restaurar el stock reservado más de una
-                // vez si se reconfirma /mp/fallo (ver PedidoRepository.marcarRechazadoSiNoLoEstaba).
-                if (pedidoRepository.marcarRechazadoSiNoLoEstaba(id) == 0) {
-                    log.warn("Reconfirmación de pago rechazado ignorada: pedido #{} ya estaba en estado '{}' (payment_id={})",
-                            id, p.getEstado(), params.getOrDefault("payment_id", params.get("collection_id")));
-                    return;
-                }
-                restaurarStockPedido(p);
-                notificarPagoRechazado(p);
-            });
-        }
-        return redirigirFrontend(id, "rejected");
-    }
-
-    // -------------------------------------------------------------------------
-    // Helpers privados
-    // -------------------------------------------------------------------------
-
-    // Verifica con la API de MP que el payment_id es real, está aprobado
-    // y su external_reference coincide con el pedidoId local.
-    private boolean verificarPagoAprobado(Map<String, String> params, Long pedidoId) {
-        String paymentId = params.getOrDefault("payment_id",
-                params.getOrDefault("collection_id", null));
-
-        if (paymentId == null || paymentId.isBlank()) {
-            return false;
-        }
-
-        Map<String, Object> pago = mercadoPagoService.verificarPago(paymentId, resolverTokenVendedorPorPedido(pedidoId));
-
-        if (!Boolean.TRUE.equals(pago.get("valido"))) {
-            return false;
-        }
-
-        boolean statusAprobado = "approved".equals(pago.get("status"));
-        boolean referenciaCoincide = pedidoId.toString().equals(pago.get("externalReference"));
-
-        return statusAprobado && referenciaCoincide;
-    }
-
-    // Para pendiente y fallo: verifica que el payment_id pertenece al pedido,
-    // sin exigir status aprobado.
-    private boolean verificarPagoConMP(Map<String, String> params, Long pedidoId, String statusEsperado) {
-        String paymentId = params.getOrDefault("payment_id",
-                params.getOrDefault("collection_id", null));
-
-        if (paymentId == null || paymentId.isBlank()) {
-            return false;
-        }
-
-        Map<String, Object> pago = mercadoPagoService.verificarPago(paymentId, resolverTokenVendedorPorPedido(pedidoId));
-
-        if (!Boolean.TRUE.equals(pago.get("valido"))) {
-            return false;
-        }
-
-        return pedidoId.toString().equals(pago.get("externalReference"));
-    }
-
-    private void actualizarEstado(Long pedidoId, Map<String, String> params, String mpStatus) {
-        pedidoRepository.findByIdWithDetalles(pedidoId).ifPresent(pedido -> {
-            String collectionStatus = params.getOrDefault("collection_status", "");
-            boolean aprobado = "approved".equals(mpStatus) || "approved".equals(collectionStatus);
-
-            if (aprobado) {
-                // UPDATE atómico condicionado: si el pedido ya estaba PAGADO (reconfirmar
-                // /api/pedidos/mp/exito por recarga, doble navegación o notificación duplicada
-                // de MercadoPago) esta llamada no gana la carrera y no repite las notificaciones
-                // (ver PedidoRepository.marcarPagadoSiNoLoEstaba). El stock ya se reservó
-                // (descontó) al crear el pedido, no acá — ver PedidoService.crearPedido.
-                if (pedidoRepository.marcarPagadoSiNoLoEstaba(pedidoId) == 0) {
-                    log.warn("Reconfirmación de pago aprobado ignorada: pedido #{} ya estaba en estado '{}' (payment_id={})",
-                            pedidoId, pedido.getEstado(), params.getOrDefault("payment_id", params.get("collection_id")));
-                    return;
-                }
-                notificarPagoAprobado(pedido);
-            } else if ("pending".equals(mpStatus)) {
-                pedido.setEstado("PENDIENTE_PAGO");
-                pedidoRepository.save(pedido);
-                notificarPagoPendiente(pedido);
-            }
-        });
-    }
-
-    // -------------------------------------------------------------------------
-    // Notificaciones de cambio de estado de pago (MercadoPago real o simulado) — antes nadie se
-    // enteraba de que un pago se aprobó, quedó pendiente o fue rechazado; el comprador solo
-    // recibía el correo de "pedido creado" al armar el carrito, antes de pagar.
-    // -------------------------------------------------------------------------
-
-    private void notificarPagoAprobado(Pedido pedido) {
-        Long id = pedido.getId();
-        userRepository.findById(pedido.getUsuario().getId()).ifPresent(comprador -> {
-            notificacionService.crear(comprador, "Tu pago del pedido #" + id + " fue aprobado.", "PEDIDO_PAGADO", id);
-            if (comprador.getEmail() != null && !comprador.getEmail().isBlank()) {
-                emailService.enviarCorreo(comprador.getEmail(), "Pago aprobado - Pedido #" + id + " - MarketS",
-                        "Tu pago del pedido #" + id + " fue aprobado. El vendedor ya puede alistar tu compra."
-                                + "\n\nVer en MarketS: " + frontendLinkBuilder.pedido(false, id));
-            }
-        });
-
-        List<Long> vendedorIds = pedido.getDetalles().stream()
-                .map(d -> d.getProducto().getVendedor())
-                .filter(java.util.Objects::nonNull)
-                .map(User::getId)
-                .distinct()
-                .toList();
-        userRepository.findAllById(vendedorIds).forEach(vendedor -> {
-            notificacionService.crear(vendedor, "Se confirmó el pago de tu venta del pedido #" + id + ".", "VENTA_PAGO_CONFIRMADO", id);
-            if (vendedor.getEmail() != null && !vendedor.getEmail().isBlank()) {
-                emailService.enviarCorreo(vendedor.getEmail(), "Pago confirmado - Pedido #" + id + " - MarketS",
-                        "Se confirmó el pago de tu venta del pedido #" + id + ". Ya podés alistar el envío."
-                                + "\n\nVer en MarketS: " + frontendLinkBuilder.pedido(true, id));
-            }
-        });
-    }
-
-    private void notificarPagoPendiente(Pedido pedido) {
-        Long id = pedido.getId();
-        userRepository.findById(pedido.getUsuario().getId()).ifPresent(comprador -> {
-            notificacionService.crear(comprador, "Tu pago del pedido #" + id + " está pendiente de confirmación.", "PEDIDO_PAGO_PENDIENTE", id);
-            if (comprador.getEmail() != null && !comprador.getEmail().isBlank()) {
-                emailService.enviarCorreo(comprador.getEmail(), "Pago pendiente - Pedido #" + id + " - MarketS",
-                        "Tu pago del pedido #" + id + " está pendiente de confirmación por MercadoPago. Te avisaremos cuando se confirme."
-                                + "\n\nVer en MarketS: " + frontendLinkBuilder.pedido(false, id));
-            }
-        });
-    }
-
-    // Restaura el stock reservado al crear el pedido (ver PedidoService.crearPedido) para un
-    // pedido que terminó RECHAZADO sin llegar a pagarse: pago rechazado por MP, falla al crear
-    // la preferencia, o expiración automática (ver PedidoExpiracionService, que restaura el
-    // suyo por separado al no compartir este controller).
-    private void restaurarStockPedido(Pedido pedido) {
-        pedido.getDetalles().forEach(d -> productoService.restaurarStock(d.getProducto().getId(), d.getCantidad()));
-    }
-
-    private void notificarPagoRechazado(Pedido pedido) {
-        Long id = pedido.getId();
-        userRepository.findById(pedido.getUsuario().getId()).ifPresent(comprador -> {
-            notificacionService.crear(comprador, "Tu pago del pedido #" + id + " fue rechazado.", "PEDIDO_PAGO_RECHAZADO", id);
-            if (comprador.getEmail() != null && !comprador.getEmail().isBlank()) {
-                emailService.enviarCorreo(comprador.getEmail(), "Pago rechazado - Pedido #" + id + " - MarketS",
-                        "Tu pago del pedido #" + id + " fue rechazado. Podés intentar de nuevo desde tu carrito."
-                                + "\n\nVer en MarketS: " + frontendLinkBuilder.pedido(false, id));
-            }
-        });
-    }
-
-    private ResponseEntity<Void> redirigirFrontend(Long pedidoId, String status) {
-        String frontendStatus = switch (status) {
-            case "approved" -> "exito";
-            case "pending"  -> "pendiente";
-            default         -> "fallo";
-        };
-        String path = pedidoId != null
-                ? "/pedidos/confirmacion?status=" + frontendStatus + "&pedido_id=" + pedidoId
-                : "/pedidos/confirmacion?status=" + frontendStatus;
-        return ResponseEntity.status(302)
-                .location(URI.create(frontendUrl + path))
-                .build();
-    }
-
-    private Long resolverPedidoId(Map<String, String> params, Long pedidoIdParam) {
-        if (pedidoIdParam != null) return pedidoIdParam;
-        String ref = params.get("external_reference");
-        if (ref != null) {
-            try { return Long.parseLong(ref); } catch (NumberFormatException ignored) {}
-        }
-        return null;
-    }
-
     private User resolverUsuario(Authentication auth) {
         User usuario = UsuarioPrincipal.from(auth);
         if (usuario == null) throw new RecursoNoEncontradoException("Usuario no encontrado: " + (auth != null ? auth.getName() : "anónimo"));
         return usuario;
-    }
-
-    // Un pedido es siempre de un solo vendedor (ver PedidoService.crearPedido); alcanza con el
-    // vendedor del primer detalle que lo tenga.
-    private User resolverVendedorDelPedido(Pedido pedido) {
-        if (pedido.getDetalles() == null) return null;
-        return pedido.getDetalles().stream()
-                .map(d -> d.getProducto().getVendedor())
-                .filter(java.util.Objects::nonNull)
-                .findFirst()
-                .orElse(null);
-    }
-
-    // Token del vendedor dueño del pedido para verificar un pago con la API de MP — null si el
-    // pedido no tiene vendedor conectado (ej. órdenes creadas antes de conectar MercadoPago),
-    // en cuyo caso MercadoPagoService.verificarPago cae al token de la plataforma.
-    private String resolverTokenVendedorPorPedido(Long pedidoId) {
-        if (pedidoId == null) return null;
-        return pedidoRepository.findByIdWithDetalles(pedidoId)
-                .map(this::resolverVendedorDelPedido)
-                .filter(java.util.Objects::nonNull)
-                .flatMap(mercadoPagoOAuthService::obtenerAccessTokenVigente)
-                .orElse(null);
     }
 }

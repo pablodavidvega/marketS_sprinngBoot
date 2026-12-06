@@ -201,12 +201,6 @@ public class AuthApiController {
 
             User creado = userService.registrarUsuario(user);
             emailService.enviarBienvenida(creado.getEmail(), creado.getUsername(), rol.getRolname());
-            if ("VENDEDOR".equals(tipoRol)) {
-                emailService.enviarGuiaMercadoPago(creado.getEmail(), creado.getUsername());
-                notificacionService.crear(creado,
-                        "Ya sos vendedor en MarketS. Configurá tu cuenta de MercadoPago para poder cobrar tus ventas.",
-                        "VENDEDOR_CONFIGURAR_MP", null);
-            }
             return ResponseEntity.ok(PerfilResponseDTO.from(creado));
         } catch (DataIntegrityViolationException e) {
             return ResponseEntity.badRequest().body(Map.of("error", "El correo o nombre de usuario ya está en uso"));

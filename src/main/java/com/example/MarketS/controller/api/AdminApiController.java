@@ -48,7 +48,7 @@ import java.util.Map;
 public class AdminApiController {
 
     private static final List<String> ESTADOS_VENTA_CONCRETADA = List.of("PAGADO", "RECIBIDO", "COMPLETADO_EXTERNO");
-    private static final List<String> ESTADOS_CHECKOUT_SIN_RESOLVER = List.of("PENDIENTE", "PROCESANDO_PAGO", "PENDIENTE_PAGO");
+    private static final List<String> ESTADOS_CHECKOUT_SIN_RESOLVER = List.of("PENDIENTE");
     private static final int HORAS_PARA_CONSIDERAR_ABANDONADO = 24;
     private static final int SEMANAS_REGISTROS = 8;
 
@@ -328,8 +328,7 @@ public class AdminApiController {
     }
 
     // PUT /api/admin/usuarios/{id}/rol — cambiar rol de un usuario. La regla de negocio (un
-    // vendedor no puede degradarse a cliente) y el aviso de MercadoPago al ascender a vendedor
-    // viven en UserService.cambiarRol — este endpoint solo parsea el request y mapea la respuesta.
+    // vendedor no puede degradarse a cliente) vive en UserService.cambiarRol — este endpoint solo parsea el request y mapea la respuesta.
     @PutMapping("/usuarios/{id}/rol")
     public ResponseEntity<?> cambiarRol(@PathVariable Long id,
                                          @RequestBody Map<String, Long> body) {

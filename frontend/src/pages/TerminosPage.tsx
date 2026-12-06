@@ -27,18 +27,13 @@ export default function TerminosPage() {
         <section>
           <h2 className="text-lg font-semibold text-gray-800 mb-2">3. Responsabilidad sobre las transacciones</h2>
           <p>
-            Toda compraventa realizada en MarketS es un acuerdo directo entre comprador y vendedor. Cuando el
-            pago se realiza por fuera de la plataforma (efectivo, transferencia, Nequi u otro medio acordado
-            entre las partes), MarketS no participa en la transacción, no retiene el dinero ni garantiza su
-            cumplimiento: la responsabilidad de verificar el producto, coordinar la entrega y completar el pago
-            es exclusivamente de comprador y vendedor. Los estados como "acordado externo" o "compra realizada"
-            son declaraciones informativas de los usuarios y no constituyen una verificación por parte de
-            MarketS.
-          </p>
-          <p className="mt-2">
-            Cuando el pago se realiza mediante MercadoPago dentro de la plataforma, MarketS verifica el estado
-            del pago contra la API del proveedor, pero no interviene en la entrega física del producto ni media
-            disputas sobre su estado o calidad más allá de lo indicado en la sección de soporte.
+            Toda compraventa realizada en MarketS es un acuerdo directo entre comprador y vendedor. MarketS no
+            procesa pagos: el pago y la entrega se acuerdan entre las partes, por lo que MarketS no participa
+            en la transacción, no retiene dinero ni garantiza su cumplimiento. La responsabilidad de verificar
+            el producto, coordinar la entrega y completar el pago es exclusivamente de comprador y vendedor.
+            Los estados como "venta realizada" son declaraciones informativas de los usuarios y no constituyen
+            una verificación por parte de MarketS, que tampoco media disputas sobre el estado o la calidad de
+            los productos más allá de lo indicado en la sección de soporte.
           </p>
         </section>
 
