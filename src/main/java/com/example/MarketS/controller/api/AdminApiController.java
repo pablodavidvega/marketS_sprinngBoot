@@ -12,7 +12,8 @@ import com.example.MarketS.model.Rol;
 import com.example.MarketS.model.User;
 import com.example.MarketS.repository.EncuentroRepository;
 import com.example.MarketS.repository.FavoritoRepository;
-import com.example.MarketS.repository.PedidoRepository;
+import com.example.MarketS.repository.ConversacionRepository;
+import com.example.MarketS.repository.VentaRepository;
 import com.example.MarketS.repository.ProductoRepository;
 import com.example.MarketS.repository.RolRepository;
 import com.example.MarketS.repository.UserRepository;
@@ -47,8 +48,6 @@ import java.util.Map;
 @PreAuthorize("hasAuthority('ROLE_ADMIN')")
 public class AdminApiController {
 
-    private static final List<String> ESTADOS_VENTA_CONCRETADA = List.of("PAGADO", "RECIBIDO", "COMPLETADO_EXTERNO");
-    private static final List<String> ESTADOS_CHECKOUT_SIN_RESOLVER = List.of("PENDIENTE");
     private static final int HORAS_PARA_CONSIDERAR_ABANDONADO = 24;
     private static final int SEMANAS_REGISTROS = 8;
 
@@ -57,7 +56,8 @@ public class AdminApiController {
     private final UserRepository userRepository;
     private final ReputacionService reputacionService;
     private final ProductoRepository productoRepository;
-    private final PedidoRepository pedidoRepository;
+    private final VentaRepository ventaRepository;
+    private final ConversacionRepository conversacionRepository;
     private final VendedorRepository vendedorRepository;
     private final FavoritoRepository favoritoRepository;
     private final EncuentroRepository encuentroRepository;
@@ -76,14 +76,16 @@ public class AdminApiController {
 
     public AdminApiController(UserService userService, RolRepository rolRepository, UserRepository userRepository,
                                ReputacionService reputacionService, ProductoRepository productoRepository,
-                               PedidoRepository pedidoRepository, VendedorRepository vendedorRepository,
+                               VentaRepository ventaRepository, ConversacionRepository conversacionRepository,
+                               VendedorRepository vendedorRepository,
                                FavoritoRepository favoritoRepository, EncuentroRepository encuentroRepository) {
         this.userService = userService;
         this.rolRepository = rolRepository;
         this.userRepository = userRepository;
         this.reputacionService = reputacionService;
         this.productoRepository = productoRepository;
-        this.pedidoRepository = pedidoRepository;
+        this.ventaRepository = ventaRepository;
+        this.conversacionRepository = conversacionRepository;
         this.vendedorRepository = vendedorRepository;
         this.favoritoRepository = favoritoRepository;
         this.encuentroRepository = encuentroRepository;
@@ -126,19 +128,19 @@ public class AdminApiController {
     }
 
     // GET /api/admin/estadisticas/embudo — adopción de la comunidad: registros, quién publica,
-    // quién compra, abandono de checkout y tiempo registro→primera publicación.
+    // quién compra, conversaciones sin venta y tiempo registro→primera publicación.
     @GetMapping("/estadisticas/embudo")
     @Transactional(readOnly = true)
     public ResponseEntity<EmbudoAdminDTO> embudo() {
         long totalVendedores = userRepository.countByRolRolname("ROLE_VENDEDOR");
         long totalRegistrados = userRepository.countByRolRolname("ROLE_CLIENTE") + totalVendedores;
         long totalPublicaron = productoRepository.countDistinctVendedores();
-        long totalCompraron = pedidoRepository.countDistinctUsuarioByEstadoIn(ESTADOS_VENTA_CONCRETADA);
+        long totalCompraron = ventaRepository.countCompradoresDistintos();
 
         LocalDateTime antesDe = LocalDateTime.now().minusHours(HORAS_PARA_CONSIDERAR_ABANDONADO);
-        long pedidosElegibles = pedidoRepository.countByFechaBefore(antesDe);
-        long pedidosAbandonados = pedidoRepository.countByFechaBeforeAndEstadoIn(antesDe, ESTADOS_CHECKOUT_SIN_RESOLVER);
-        Double tasaAbandonoCheckout = pedidosElegibles > 0 ? pedidosAbandonados / (double) pedidosElegibles : null;
+        long conversacionesElegibles = conversacionRepository.countByFechaCreacionBefore(antesDe);
+        long conversacionesSinVenta = conversacionRepository.countSinVentaAntesDe(antesDe);
+        Double tasaSinVenta = conversacionesElegibles > 0 ? conversacionesSinVenta / (double) conversacionesElegibles : null;
 
         Double diasPromedioRegistroAPublicacion = userRepository.avgDiasRegistroAPublicacion();
 
@@ -152,9 +154,9 @@ public class AdminApiController {
                 totalVendedores,
                 totalPublicaron,
                 totalCompraron,
-                pedidosElegibles,
-                pedidosAbandonados,
-                tasaAbandonoCheckout,
+                conversacionesElegibles,
+                conversacionesSinVenta,
+                tasaSinVenta,
                 diasPromedioRegistroAPublicacion,
                 registrosPorSemana
         ));
@@ -167,15 +169,15 @@ public class AdminApiController {
     public ResponseEntity<ComunidadEstadisticasDTO> estadisticasComunidad() {
         long totalVendedores = userRepository.countByRolRolname("ROLE_VENDEDOR");
         long totalRegistrados = userRepository.countByRolRolname("ROLE_CLIENTE") + totalVendedores;
-        long totalTransaccionaron = pedidoRepository.countDistinctUsuarioByEstadoIn(ESTADOS_VENTA_CONCRETADA);
+        long totalTransaccionaron = ventaRepository.countCompradoresDistintos();
         Double tasaAdopcion = totalRegistrados > 0 ? totalTransaccionaron / (double) totalRegistrados : null;
 
-        long totalTransacciones = pedidoRepository.countByEstadoIn(ESTADOS_VENTA_CONCRETADA);
-        double gmvTotal = pedidoRepository.sumTotalByEstadoIn(ESTADOS_VENTA_CONCRETADA);
+        long totalTransacciones = ventaRepository.count();
+        double gmvTotal = ventaRepository.sumTotal();
 
         LocalDateTime desde = LocalDateTime.now().minusWeeks(SEMANAS_REGISTROS);
         List<ComunidadEstadisticasDTO.PuntoSemana> transaccionesPorSemana = agruparPorSemana(
-                pedidoRepository.findFechaYTotalByEstadoInAndFechaAfter(ESTADOS_VENTA_CONCRETADA, desde));
+                ventaRepository.findFechaYTotalDesde(desde));
 
         return ResponseEntity.ok(new ComunidadEstadisticasDTO(
                 totalRegistrados,
@@ -197,7 +199,7 @@ public class AdminApiController {
         Map<java.time.LocalDate, Double> monto = new java.util.TreeMap<>();
         for (Object[] fila : filas) {
             LocalDateTime fecha = (LocalDateTime) fila[0];
-            Double total = (Double) fila[1];
+            Double total = fila[1] != null ? ((Number) fila[1]).doubleValue() : 0.0;
             java.time.LocalDate semana = fecha.toLocalDate()
                     .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
             conteo.merge(semana, 1L, Long::sum);

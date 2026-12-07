@@ -9,6 +9,6 @@ import java.util.Optional;
 
 public interface EncuentroRepository extends JpaRepository<Encuentro, Long> {
 
-    @Query("SELECT e FROM Encuentro e JOIN FETCH e.propuestoPor WHERE e.pedido.id = :pedidoId AND e.vendedor.id = :vendedorId")
-    Optional<Encuentro> findByPedidoIdAndVendedorId(@Param("pedidoId") Long pedidoId, @Param("vendedorId") Long vendedorId);
+    @Query("SELECT e FROM Encuentro e JOIN FETCH e.propuestoPor WHERE e.conversacion.id = :conversacionId")
+    Optional<Encuentro> findByConversacionId(@Param("conversacionId") Long conversacionId);
 }

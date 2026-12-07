@@ -1,8 +1,6 @@
 package com.example.MarketS.controller.api;
 
-import com.example.MarketS.dto.PedidoVendedorDTO;
 import com.example.MarketS.dto.ProductoResponseDTO;
-import com.example.MarketS.dto.ReputacionDTO;
 import com.example.MarketS.dto.TallasStockDTO;
 import com.example.MarketS.exception.RecursoNoEncontradoException;
 import com.example.MarketS.model.*;
@@ -11,7 +9,6 @@ import com.example.MarketS.service.ProductoService;
 import com.example.MarketS.service.CloudStorageService;
 import com.example.MarketS.service.ReputacionService;
 import com.example.MarketS.security.UsuarioPrincipal;
-import com.example.MarketS.repository.DetallePedidoRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -44,57 +41,39 @@ import java.util.stream.Collectors;
 @PreAuthorize("hasAnyAuthority('ROLE_VENDEDOR', 'ROLE_ADMIN')")
 public class VendedorApiController {
 
-    // Estados que representan una venta concretada, sea por MercadoPago o por fuera de la app
-    // (mismo criterio que AdminApiController/VendedorPublicController): RECIBIDO siempre viene
-    // después de PAGADO —el estado se sobreescribe, no se acumula— así que incluir los tres no
-    // duplica ventas, solo evita perder de vista las que el cliente ya confirmó.
-    private static final List<String> ESTADOS_VENTA_CONCRETADA = List.of("PAGADO", "RECIBIDO", "COMPLETADO_EXTERNO");
-
     private final ProductoService productoService;
     private final ProductoRepository productoRepository;
-    private final PedidoRepository pedidoRepository;
     private final CategoriaRepository categoriaRepository;
     private final MarcaRepository marcaRepository;
     private final CloudStorageService cloudStorageService;
-    private final DetallePedidoRepository detallePedidoRepository;
-    private final UserRepository userRepository;
-    private final ResenaCompradorRepository resenaCompradorRepository;
-    private final ResolucionVentaExternaRepository resolucionVentaExternaRepository;
+    private final VentaRepository ventaRepository;
     private final ReputacionService reputacionService;
 
     public VendedorApiController(ProductoService productoService,
                                   ProductoRepository productoRepository,
-                                  PedidoRepository pedidoRepository,
                                   CategoriaRepository categoriaRepository,
                                   MarcaRepository marcaRepository,
                                   CloudStorageService cloudStorageService,
-                                  DetallePedidoRepository detallePedidoRepository,
-                                  UserRepository userRepository,
-                                  ResenaCompradorRepository resenaCompradorRepository,
-                                  ResolucionVentaExternaRepository resolucionVentaExternaRepository,
+                                  VentaRepository ventaRepository,
                                   ReputacionService reputacionService) {
         this.productoService = productoService;
         this.productoRepository = productoRepository;
-        this.pedidoRepository = pedidoRepository;
         this.categoriaRepository = categoriaRepository;
         this.marcaRepository = marcaRepository;
         this.cloudStorageService = cloudStorageService;
-        this.detallePedidoRepository = detallePedidoRepository;
-        this.userRepository = userRepository;
-        this.resenaCompradorRepository = resenaCompradorRepository;
-        this.resolucionVentaExternaRepository = resolucionVentaExternaRepository;
+        this.ventaRepository = ventaRepository;
         this.reputacionService = reputacionService;
     }
 
-    // GET /api/vendedor/dashboard
+    // GET /api/vendedor/dashboard — las ventas salen de lo que el vendedor registra en sus
+    // conversaciones (ver Venta). MarketS no cobra comisión: ingresos = precio × unidades.
     @GetMapping("/dashboard")
     public ResponseEntity<Map<String, Object>> dashboard(Authentication auth) {
         User usuario = resolverUsuario(auth);
         long totalProductos = productoRepository.countByVendedorId(usuario.getId());
         return ResponseEntity.ok(Map.of(
-                "gananciaTotal",  detallePedidoRepository.sumGananciaByVendedor(usuario, ESTADOS_VENTA_CONCRETADA),
-                "comisionTotal",  detallePedidoRepository.sumComisionByVendedor(usuario, ESTADOS_VENTA_CONCRETADA),
-                "totalVentas",    detallePedidoRepository.countVentasByVendedor(usuario, ESTADOS_VENTA_CONCRETADA),
+                "gananciaTotal",  ventaRepository.sumIngresosByVendedor(usuario.getId()),
+                "totalVentas",    ventaRepository.countByVendedorId(usuario.getId()),
                 "totalProductos", totalProductos,
                 "reputacion",     reputacionService.calcularVendedor(usuario.getId())
         ));
@@ -109,17 +88,18 @@ public class VendedorApiController {
         User vendedor = resolverUsuario(auth);
         LocalDateTime desde = calcularDesde(periodo);
 
-        List<Object[]> rawProductos = detallePedidoRepository.findVentasPorProducto(vendedor, ESTADOS_VENTA_CONCRETADA, desde);
+        List<Object[]> rawProductos = ventaRepository.findVentasPorProducto(vendedor.getId(), desde);
         List<Map<String, Object>> ventasPorProducto = rawProductos.stream().map(row -> {
             Map<String, Object> m = new java.util.HashMap<>();
+            double ingresos = row[2] != null ? ((Number) row[2]).doubleValue() : 0.0;
             m.put("nombre",   row[0] != null ? (String) row[0] : "");
-            m.put("unidades", row[1] != null ? ((Number) row[1]).longValue()   : 0L);
-            m.put("ganancia", row[2] != null ? ((Number) row[2]).doubleValue() : 0.0);
-            m.put("ingresos", row[3] != null ? ((Number) row[3]).doubleValue() : 0.0);
+            m.put("unidades", row[1] != null ? ((Number) row[1]).longValue() : 0L);
+            m.put("ganancia", ingresos);
+            m.put("ingresos", ingresos);
             return m;
         }).toList();
 
-        List<Object[]> rawMes = detallePedidoRepository.findVentasPorMes(vendedor, ESTADOS_VENTA_CONCRETADA, desde);
+        List<Object[]> rawMes = ventaRepository.findVentasPorMes(vendedor.getId(), desde);
         List<Map<String, Object>> ventasPorMes = rawMes.stream().map(row -> {
             Map<String, Object> m = new java.util.HashMap<>();
             m.put("periodo",  String.format("%d-%02d",
@@ -132,20 +112,17 @@ public class VendedorApiController {
 
         double gananciaTotal  = ventasPorProducto.stream().mapToDouble(p -> (Double) p.get("ganancia")).sum();
         long   totalUnidades  = ventasPorProducto.stream().mapToLong(p -> (Long) p.get("unidades")).sum();
-        double ingresosTotal  = ventasPorProducto.stream().mapToDouble(p -> (Double) p.get("ingresos")).sum();
         String productoTop    = ventasPorProducto.isEmpty() ? "—" : (String) ventasPorProducto.get(0).get("nombre");
 
-        // Valor real por pedido (no por unidad): un pedido con 3 unidades del mismo producto
-        // cuenta una sola vez, así que se divide entre pedidos DISTINTOS, no entre unidades.
-        long   totalPedidos          = detallePedidoRepository.countPedidosDistinctByVendedor(vendedor, ESTADOS_VENTA_CONCRETADA, desde);
-        double valorPromedioPedido   = totalPedidos > 0 ? ingresosTotal / totalPedidos : 0;
+        long   totalVentas         = ventaRepository.countByVendedorDesde(vendedor.getId(), desde);
+        double valorPromedioVenta  = totalVentas > 0 ? gananciaTotal / totalVentas : 0;
 
         Map<String, Object> resumen = new java.util.HashMap<>();
-        resumen.put("gananciaTotal",        gananciaTotal);
-        resumen.put("totalUnidades",         totalUnidades);
-        resumen.put("productoTop",           productoTop != null ? productoTop : "—");
-        resumen.put("totalPedidos",          totalPedidos);
-        resumen.put("valorPromedioPedido",   valorPromedioPedido);
+        resumen.put("gananciaTotal",       gananciaTotal);
+        resumen.put("totalUnidades",       totalUnidades);
+        resumen.put("productoTop",         productoTop != null ? productoTop : "—");
+        resumen.put("totalVentas",         totalVentas);
+        resumen.put("valorPromedioVenta",  valorPromedioVenta);
 
         Map<String, Object> respuesta = new java.util.HashMap<>();
         respuesta.put("resumen",           resumen);
@@ -155,74 +132,6 @@ public class VendedorApiController {
         return ResponseEntity.ok(respuesta);
     }
 
-    // GET /api/vendedor/pedidos?page=0&size=30 — pedidos recibidos, paginados. Antes traía TODOS
-    // los pedidos del vendedor en una sola llamada (mismo problema que
-    // ModeradorApiController.pedidos, ver comentario en
-    // PedidoRepository.findAllWithUsuarioFiltrado). Se pagina primero solo sobre IDs (sin tocar
-    // pedido.detalles, FetchType.EAGER) y el detalle completo se resuelve aparte solo para los
-    // pedidos de esta página — ver PedidoRepository.findIdsByVendedor/findByIdsWithDetalles.
-    @GetMapping("/pedidos")
-    public ResponseEntity<Map<String, Object>> pedidosRecibidos(
-            Authentication auth,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "30") int size) {
-        User vendedor = resolverUsuario(auth);
-
-        Page<Long> paginaIds = pedidoRepository.findIdsByVendedor(vendedor, PageRequest.of(page, size));
-        List<Long> idsPagina = paginaIds.getContent();
-
-        // findByIdsWithDetalles no garantiza el orden de la cláusula IN, así que se reordena
-        // según idsPagina (ya ordenado por fecha DESC desde findIdsByVendedor).
-        List<Pedido> pedidosConDetalles = idsPagina.isEmpty()
-                ? List.of()
-                : pedidoRepository.findByIdsWithDetalles(idsPagina);
-        Map<Long, Pedido> pedidosPorId = pedidosConDetalles.stream()
-                .collect(Collectors.toMap(Pedido::getId, p -> p));
-        List<Pedido> pedidos = idsPagina.stream()
-                .map(pedidosPorId::get)
-                .filter(java.util.Objects::nonNull)
-                .toList();
-
-        // Resuelve en 1 sola query los datos de contacto de todos los compradores distintos
-        // (evita cargar el User completo de cada uno, ver Pedido.usuario).
-        List<Long> compradorIds = pedidos.stream()
-                .map(p -> p.getUsuario().getId())
-                .distinct()
-                .toList();
-        Map<Long, PedidoVendedorDTO.CompradorInfo> compradores = new java.util.HashMap<>();
-        if (!compradorIds.isEmpty()) {
-            userRepository.findContactInfoByIdIn(compradorIds).forEach(row ->
-                    compradores.put(
-                            ((Number) row[0]).longValue(),
-                            new PedidoVendedorDTO.CompradorInfo(
-                                    (String) row[1], (String) row[2], (String) row[3], (String) row[4])));
-        }
-
-        // Reputación de cada comprador distinto — batch (ver ReputacionService), no una
-        // consulta por comprador.
-        Map<Long, ReputacionDTO> reputaciones = reputacionService.calcularCompradoresBatch(compradorIds);
-
-        // Pedidos que este vendedor ya calificó — 1 sola query batch.
-        List<Long> pedidoIds = pedidos.stream().map(Pedido::getId).toList();
-        java.util.Set<Long> pedidosCalificados = pedidoIds.isEmpty()
-                ? java.util.Set.of()
-                : new java.util.HashSet<>(resenaCompradorRepository.findPedidoIdsCalificados(vendedor.getId(), pedidoIds));
-
-        java.util.Set<Long> pedidosResueltosPorMi = pedidoIds.isEmpty()
-                ? java.util.Set.of()
-                : new java.util.HashSet<>(resolucionVentaExternaRepository.findPedidoIdsResueltosPorVendedor(vendedor.getId(), pedidoIds));
-
-        List<PedidoVendedorDTO> contenido = pedidos.stream()
-                .map(p -> PedidoVendedorDTO.from(p, vendedor, compradores, reputaciones, pedidosCalificados, pedidosResueltosPorMi))
-                .toList();
-
-        return ResponseEntity.ok(Map.of(
-                "contenido", contenido,
-                "paginaActual", paginaIds.getNumber(),
-                "totalPaginas", paginaIds.getTotalPages(),
-                "totalElementos", paginaIds.getTotalElements()
-        ));
-    }
 
     // GET /api/vendedor/productos?page=0&size=20&keyword=x
     @GetMapping("/productos")

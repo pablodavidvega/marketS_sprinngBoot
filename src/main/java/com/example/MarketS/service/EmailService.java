@@ -1,7 +1,5 @@
 package com.example.MarketS.service;
 
-import com.example.MarketS.model.DetallePedido;
-import com.example.MarketS.model.Pedido;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,49 +67,6 @@ public class EmailService {
         }
     }
 
-    @Async
-    public void enviarConfirmacionPedido(String para, Pedido pedido) {
-        try {
-            String asunto = "Confirmación de tu pedido #" + pedido.getId() + " - MarketS";
-
-            StringBuilder sb = new StringBuilder();
-            sb.append("¡Hola, ").append(pedido.getUsuario().getUsername()).append("!\n\n");
-            sb.append("Tu pedido ha sido recibido exitosamente. Aquí está el resumen:\n\n");
-            sb.append("Pedido #").append(pedido.getId()).append("\n");
-            sb.append("Fecha: ").append(pedido.getFecha().toString()).append("\n");
-            sb.append("Estado: ").append(pedido.getEstado()).append("\n\n");
-            sb.append("─────────────────────────────\n");
-            sb.append("PRODUCTOS:\n");
-
-            for (DetallePedido detalle : pedido.getDetalles()) {
-                sb.append("  • ").append(detalle.getProducto().getNombre())
-                        .append(" x").append(detalle.getCantidad())
-                        .append(" → $").append(String.format("%.2f", detalle.getPrecioUnitario() * detalle.getCantidad()))
-                        .append("\n");
-            }
-
-            sb.append("─────────────────────────────\n");
-            sb.append("TOTAL: $").append(String.format("%.2f", pedido.getTotal())).append("\n\n");
-            sb.append("Ver en MarketS: ").append(frontendLinkBuilder.pedido(false, pedido.getId())).append("\n\n");
-            sb.append("Gracias por tu compra en MarketS\n");
-
-            if (resendApiKey != null && !resendApiKey.isBlank()) {
-                enviarViaResend(para, asunto, sb.toString());
-            } else {
-                SimpleMailMessage mail = new SimpleMailMessage();
-                mail.setFrom(fromConNombre());
-                mail.setReplyTo(mailFrom);
-                mail.setTo(para);
-                mail.setSubject(asunto);
-                mail.setText(sb.toString());
-                mailSender.send(mail);
-            }
-            logger.info("Correo de confirmación enviado a: {}", para);
-        } catch (Exception e) {
-            logger.error("Error enviando confirmación a: {} - {}", para, e.getMessage());
-        }
-    }
-
     // Correo de bienvenida al completar el registro (normal o por Google) — con versión HTML
     // para que se vea bien en el cliente de correo, y texto plano como respaldo para el envío
     // por SMTP directo (dev, sin Resend) y para los clientes que no rendericen HTML.
@@ -150,12 +105,12 @@ public class EmailService {
             sb.append("Para empezar a vender:\n");
             sb.append("  1. Publicá tu primer producto\n");
             sb.append("  2. Respondé rápido los mensajes de quienes se interesen en tus productos\n");
-            sb.append("  3. Seguí tus ventas y pedidos desde tu panel\n\n");
+            sb.append("  3. Seguí tus ventas desde tu panel\n\n");
         } else {
             sb.append("Para empezar:\n");
             sb.append("  1. Explorá el catálogo de vendedores\n");
             sb.append("  2. Guardá tus favoritos para no perderlos de vista\n");
-            sb.append("  3. Seguí tus pedidos en tiempo real desde \"Mis pedidos\"\n\n");
+            sb.append("  3. Escribile al vendedor desde el producto y acordá pago y entrega\n\n");
         }
         sb.append("Entrá a tu cuenta: ").append(destino).append("\n\n");
         sb.append("¡Gracias por sumarte a MarketS!\n");
@@ -167,12 +122,12 @@ public class EmailService {
                 ? """
                   <tr><td style="padding:6px 0;font-size:15px;color:#374151;">🏪&nbsp; Publicá tu primer producto</td></tr>
                   <tr><td style="padding:6px 0;font-size:15px;color:#374151;">💬&nbsp; Respondé rápido los mensajes de quienes se interesen en tus productos</td></tr>
-                  <tr><td style="padding:6px 0;font-size:15px;color:#374151;">📈&nbsp; Seguí tus ventas y pedidos desde tu panel</td></tr>
+                  <tr><td style="padding:6px 0;font-size:15px;color:#374151;">📈&nbsp; Seguí tus ventas desde tu panel</td></tr>
                   """
                 : """
                   <tr><td style="padding:6px 0;font-size:15px;color:#374151;">🛍️&nbsp; Explorá el catálogo de vendedores</td></tr>
                   <tr><td style="padding:6px 0;font-size:15px;color:#374151;">❤️&nbsp; Guardá tus favoritos para no perderlos de vista</td></tr>
-                  <tr><td style="padding:6px 0;font-size:15px;color:#374151;">📦&nbsp; Seguí tus pedidos en tiempo real desde "Mis pedidos"</td></tr>
+                  <tr><td style="padding:6px 0;font-size:15px;color:#374151;">💬&nbsp; Escribile al vendedor desde el producto y acordá pago y entrega</td></tr>
                   """;
 
         String saludo = esVendedor ? "¡Tu tienda arranca acá, " + username + "! 🚀" : "¡Qué bueno tenerte, " + username + "! 🎉";

@@ -154,7 +154,8 @@ export default function AdminDashboardPage() {
     { label: 'Favoritos guardados', value: data.totalFavoritos, color: 'text-red-500' },
     { label: 'Productos totales', value: data.totalProductos, color: 'text-teal-600' },
     { label: 'Productos activos', value: data.productosActivos, color: 'text-emerald-600' },
-    { label: 'Pedidos totales', value: data.totalPedidos, color: 'text-amber-600' },
+    { label: 'Ventas registradas', value: data.totalVentas, color: 'text-amber-600' },
+    { label: 'Conversaciones', value: data.totalConversaciones, color: 'text-indigo-600' },
   ]
 
   return (
@@ -198,8 +199,8 @@ export default function AdminDashboardPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
             <StatSimple
-              titulo="Abandono de checkout"
-              valor={embudo.tasaAbandonoCheckout != null ? `${Math.round(embudo.tasaAbandonoCheckout * 100)}%` : 'Sin datos'}
+              titulo="Conversaciones sin venta"
+              valor={embudo.tasaConversacionesSinVenta != null ? `${Math.round(embudo.tasaConversacionesSinVenta * 100)}%` : 'Sin datos'}
             />
             <StatSimple
               titulo="Días registro → primera publicación"
@@ -343,17 +344,6 @@ export default function AdminDashboardPage() {
             <div>
               <h2 className="font-semibold text-gray-800">Moderar productos</h2>
               <p className="text-sm text-gray-500">Ver y activar/desactivar productos de todos los vendedores</p>
-            </div>
-          </div>
-        </Link>
-        <Link to="/moderador/pedidos" className="card card-hoverable group">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-lime-100 rounded-lg flex items-center justify-center text-lime-600 text-xl group-hover:bg-lime-200 transition-colors">
-              🧾
-            </div>
-            <div>
-              <h2 className="font-semibold text-gray-800">Ver todos los pedidos</h2>
-              <p className="text-sm text-gray-500">Vista de solo lectura de todos los pedidos de la plataforma</p>
             </div>
           </div>
         </Link>

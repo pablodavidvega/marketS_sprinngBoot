@@ -52,7 +52,7 @@ public class Notificacion {
     // puntual. Necesario porque un mismo usuario puede ser vendedor y a la vez comprador de
     // otro pedido, y tipos como NUEVO_MENSAJE_CHAT/ENCUENTRO_* se mandan indistintamente a
     // cualquiera de las dos partes de un mismo hilo — el tipo solo no alcanza para que el
-    // frontend sepa a qué panel (/cliente/mis-pedidos vs /vendedor/pedidos) llevar al usuario.
+    // frontend sepa a qué panel llevar al usuario. Solo queda en notificaciones anteriores a 2.0.
     // Null para tipos que ya son inequívocos por sí mismos (p.ej. PEDIDO_CREADO siempre es al
     // comprador, NUEVO_PEDIDO siempre al vendedor) o para notificaciones previas a este campo.
     @Column(name = "rol_destino")

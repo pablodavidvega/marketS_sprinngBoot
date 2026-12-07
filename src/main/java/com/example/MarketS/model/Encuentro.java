@@ -7,12 +7,11 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-// Un encuentro acordado por pedido+vendedor (mismo criterio de hilo que ChatMensaje, ya que un
-// pedido puede tener varios vendedores). A diferencia del chat (histórico de mensajes), acá se
-// guarda un único registro "vivo" por hilo: proponer/editar hace upsert, cancelar lo borra.
+// Encuentro para la entrega, acordado dentro de una conversación (uno "vivo" por conversación):
+// proponer/editar hace upsert, cancelar lo borra.
 @Entity
 @Table(name = "encuentros",
-       uniqueConstraints = @UniqueConstraint(columnNames = {"pedido_id", "vendedor_id"}))
+       uniqueConstraints = @UniqueConstraint(columnNames = {"conversacion_id"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -23,12 +22,8 @@ public class Encuentro {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "pedido_id", nullable = false)
-    private Pedido pedido;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "vendedor_id", nullable = false)
-    private User vendedor;
+    @JoinColumn(name = "conversacion_id", nullable = false)
+    private Conversacion conversacion;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "propuesto_por_id", nullable = false)

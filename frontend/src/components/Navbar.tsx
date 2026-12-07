@@ -130,7 +130,6 @@ export default function Navbar() {
               <>
                 <Link to="/moderador/dashboard" onClick={() => setOpen(false)} className="text-gray-700 py-1">Panel mod</Link>
                 <Link to="/moderador/productos" onClick={() => setOpen(false)} className="text-gray-700 py-1">Productos</Link>
-                <Link to="/moderador/pedidos"   onClick={() => setOpen(false)} className="text-gray-700 py-1">Pedidos</Link>
                 <Link to="/moderador/reportes"  onClick={() => setOpen(false)} className="text-gray-700 py-1">Reportes</Link>
               </>
             )}

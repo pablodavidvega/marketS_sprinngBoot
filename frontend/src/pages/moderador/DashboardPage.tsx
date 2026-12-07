@@ -5,7 +5,7 @@ import api from '../../api/axios'
 interface Stats {
   totalProductos: number
   productosActivos: number
-  totalPedidos: number
+  totalVentas: number
   totalVendedores: number
   totalUsuarios: number
   totalFavoritos: number
@@ -53,7 +53,7 @@ export default function ModeradorDashboardPage() {
         <StatCard label="Productos totales"  valor={stats?.totalProductos   ?? 0} color="text-gray-800" />
         <StatCard label="Activos"            valor={stats?.productosActivos  ?? 0} color="text-green-600"
           sub={`${stats ? Math.round((stats.productosActivos / Math.max(stats.totalProductos, 1)) * 100) : 0}% del total`} />
-        <StatCard label="Pedidos"            valor={stats?.totalPedidos      ?? 0} color="text-primary-600" />
+        <StatCard label="Ventas"             valor={stats?.totalVentas       ?? 0} color="text-primary-600" />
         <StatCard label="Vendedores"         valor={stats?.totalVendedores   ?? 0} color="text-purple-600" />
         <StatCard label="Usuarios"           valor={stats?.totalUsuarios     ?? 0} color="text-gray-600" />
         <StatCard label="Favoritos guardados" valor={stats?.totalFavoritos   ?? 0} color="text-red-500"
@@ -75,19 +75,6 @@ export default function ModeradorDashboardPage() {
           <p className="text-sm text-gray-500">Ver y activar/desactivar productos de todos los vendedores.</p>
         </Link>
 
-        <Link to="/moderador/pedidos" className="card card-hoverable group">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center">
-              <svg className="w-5 h-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-              </svg>
-            </div>
-            <h2 className="font-semibold text-gray-800 group-hover:text-primary-600 transition-colors">Pedidos</h2>
-          </div>
-          <p className="text-sm text-gray-500">Ver todos los pedidos de la plataforma (solo lectura).</p>
-        </Link>
-
         <Link to="/moderador/reportes" className="card card-hoverable group">
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 bg-purple-50 rounded-lg flex items-center justify-center">
@@ -106,7 +93,7 @@ export default function ModeradorDashboardPage() {
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
         <p className="font-medium mb-1">Tu rol: Moderador</p>
         <p className="text-amber-700">
-          Puedes ver productos, pedidos y reportes. Para gestionar usuarios, invitaciones o configuración de la plataforma, contacta al administrador.
+          Puedes ver productos y reportes. Para gestionar usuarios, invitaciones o configuración de la plataforma, contacta al administrador.
         </p>
       </div>
     </div>

@@ -16,7 +16,9 @@ function hora12aHora24(hora12: number, ampm: 'AM' | 'PM'): number {
   return ampm === 'PM' ? h + 12 : h
 }
 
-export default function EncuentroPedido({ pedidoId, vendedorId }: { pedidoId: number; vendedorId: number }) {
+// ventaRegistrada: ya hay una venta en esta conversación, así que un encuentro con fecha pasada
+// no está "caducado" sino cumplido.
+export default function EncuentroConversacion({ conversacionId, ventaRegistrada = false }: { conversacionId: number; ventaRegistrada?: boolean }) {
   const [encuentro, setEncuentro] = useState<Partial<Encuentro> | null>(null)
   const [cargando, setCargando] = useState(true)
   const [editando, setEditando] = useState(false)
@@ -32,11 +34,11 @@ export default function EncuentroPedido({ pedidoId, vendedorId }: { pedidoId: nu
   const [error, setError] = useState('')
 
   useEffect(() => {
-    getEncuentro(pedidoId, vendedorId)
+    getEncuentro(conversacionId)
       .then(r => setEncuentro(r.data.id ? r.data : null))
       .catch(() => setEncuentro(null))
       .finally(() => setCargando(false))
-  }, [pedidoId, vendedorId])
+  }, [conversacionId])
 
   function abrirEdicion() {
     setLugar(encuentro?.lugar ?? '')
@@ -70,7 +72,7 @@ export default function EncuentroPedido({ pedidoId, vendedorId }: { pedidoId: nu
     setGuardando(true)
     setError('')
     try {
-      const { data } = await guardarEncuentro(pedidoId, vendedorId, {
+      const { data } = await guardarEncuentro(conversacionId, {
         lugar: lugar.trim(),
         fechaHora,
         nota: nota.trim() || undefined,
@@ -88,7 +90,7 @@ export default function EncuentroPedido({ pedidoId, vendedorId }: { pedidoId: nu
   async function handleCancelar() {
     setCancelando(true)
     try {
-      await cancelarEncuentro(pedidoId, vendedorId)
+      await cancelarEncuentro(conversacionId)
       setEncuentro(null)
       setEditando(false)
     } finally {
@@ -99,7 +101,7 @@ export default function EncuentroPedido({ pedidoId, vendedorId }: { pedidoId: nu
   async function handleConfirmar() {
     setConfirmando(true)
     try {
-      const { data } = await confirmarEncuentro(pedidoId, vendedorId)
+      const { data } = await confirmarEncuentro(conversacionId)
       setEncuentro(data)
     } finally {
       setConfirmando(false)
@@ -196,7 +198,7 @@ export default function EncuentroPedido({ pedidoId, vendedorId }: { pedidoId: nu
     <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
       <div className="flex items-center gap-2">
         <p className="text-sm font-medium text-gray-800">📍 {encuentro.lugar}</p>
-        {encuentro.ventaExternaConfirmada ? (
+        {ventaRegistrada ? (
           <span className="text-[10px] font-medium text-green-700 bg-green-100 rounded-full px-2 py-0.5">
             Venta realizada
           </span>
@@ -223,7 +225,7 @@ export default function EncuentroPedido({ pedidoId, vendedorId }: { pedidoId: nu
       )}
       {encuentro.nota && <p className="text-xs text-gray-500 mt-1">{encuentro.nota}</p>}
       <p className="text-xs text-gray-400 mt-1">Propuesto por {encuentro.propuestoPorUsername}</p>
-      {caducado && !encuentro.ventaExternaConfirmada && (
+      {caducado && !ventaRegistrada && (
         <p className="text-xs text-gray-500 mt-1">
           La fecha de este encuentro ya pasó. Si necesitás coordinar uno nuevo, editalo con otra fecha.
         </p>

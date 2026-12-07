@@ -1,53 +1,19 @@
 import type { Notificacion } from '../types'
 
-// Construye la URL de destino con los query params que cada página de pedidos usa para
-// auto-expandir el pedido exacto y, si aplica, abrir el hilo de chat/encuentro correcto
-// (un pedido puede tener varios vendedores, por eso a veces hace falta también "vendedor").
-function destinoPedido(esVendedor: boolean, pedidoId: number, vendedorId: number | '', foco?: 'chat' | 'encuentro') {
-  const base = esVendedor ? '/vendedor/pedidos' : '/cliente/dashboard'
-  const params = new URLSearchParams({ pedido: String(pedidoId) })
-  if (foco) params.set('foco', foco)
-  if (vendedorId !== '') params.set('vendedor', String(vendedorId))
-  return `${base}?${params.toString()}`
-}
-
-// Tipos cuyo destino (comprador o vendedor) es fijo por definición, sin importar el rol global
-// del usuario que los recibe: se generan siempre para el mismo lado del pedido. Esto es clave
-// para un usuario VENDEDOR que también compra — su rol global ya no alcanza para decidir a
-// dónde va cada notificación puntual.
-const TIPOS_SIEMPRE_VENDEDOR = new Set([
-  'NUEVO_PEDIDO', 'PEDIDO_RECIBIDO', 'VENTA_PAGO_CONFIRMADO', 'RECORDATORIO_COMPRA_EXTERNA_SIN_CONFIRMAR',
-])
-const TIPOS_SIEMPRE_COMPRADOR = new Set([
-  'PEDIDO_CREADO', 'PEDIDO_PAGADO', 'PEDIDO_PAGO_PENDIENTE', 'PEDIDO_PAGO_RECHAZADO', 'PEDIDO_PAGO_EXPIRADO',
-  'PEDIDO_COMPLETADO_EXTERNO', 'PEDIDO_RECHAZADO_EXTERNO', 'RECORDATORIO_CONFIRMAR_RECEPCION',
-])
-// Chat y encuentro sí pueden ir a cualquiera de las dos partes de un mismo hilo según quién
-// actuó último — para esos, el backend manda `rolDestino` explícito en la propia notificación
-// (ver Notificacion.rolDestino). Si falta (notificaciones viejas, previas a ese campo), se cae
-// al rol global del usuario como antes.
-const TIPOS_HILO = new Set([
-  'NUEVO_MENSAJE_CHAT', 'RECORDATORIO_CHAT_SIN_RESPONDER',
+// Notificaciones de una conversación por producto (mensajes, encuentros, ventas): abren esa
+// conversación en la bandeja de mensajes.
+const TIPOS_CONVERSACION = new Set([
+  'NUEVO_MENSAJE_CONVERSACION', 'RECORDATORIO_MENSAJE_SIN_RESPONDER', 'VENTA_REGISTRADA',
   'ENCUENTRO_PROPUESTO', 'ENCUENTRO_ACTUALIZADO', 'ENCUENTRO_CANCELADO', 'ENCUENTRO_CONFIRMADO',
 ])
 
+// esVendedor: rol global del usuario, solo para el destino por defecto. Las notificaciones de
+// pedidos (anteriores a MarketS 2.0) caen al default porque esas pantallas ya no existen.
 export function destinoDeNotificacion(n: Notificacion, esVendedor: boolean): string {
-  if (TIPOS_SIEMPRE_VENDEDOR.has(n.tipo)) {
-    return n.pedidoId !== '' ? destinoPedido(true, n.pedidoId, '') : '/vendedor/pedidos'
-  }
-  if (TIPOS_SIEMPRE_COMPRADOR.has(n.tipo)) {
-    return n.pedidoId !== '' ? destinoPedido(false, n.pedidoId, '') : '/cliente/dashboard'
-  }
-  if (TIPOS_HILO.has(n.tipo)) {
-    const esVendedorDestino = n.rolDestino !== '' ? n.rolDestino === 'VENDEDOR' : esVendedor
-    const foco = n.tipo.startsWith('ENCUENTRO_') ? 'encuentro' : 'chat'
-    return n.pedidoId !== ''
-      ? destinoPedido(esVendedorDestino, n.pedidoId, n.vendedorId, foco)
-      : (esVendedorDestino ? '/vendedor/pedidos' : '/cliente/dashboard')
+  if (TIPOS_CONVERSACION.has(n.tipo)) {
+    return n.conversacionId !== '' ? `/mensajes?conversacion=${n.conversacionId}` : '/mensajes'
   }
   switch (n.tipo) {
-    case 'NUEVO_MENSAJE_CONVERSACION':
-      return n.conversacionId !== '' ? `/mensajes?conversacion=${n.conversacionId}` : '/mensajes'
     case 'NUEVA_PREGUNTA':
     case 'PREGUNTA_RESPONDIDA':
     case 'RECORDATORIO_PREGUNTA_SIN_RESPONDER':
@@ -56,7 +22,7 @@ export function destinoDeNotificacion(n: Notificacion, esVendedor: boolean): str
     case 'STOCK_DESCUENTO_FALLIDO':
       return '/vendedor/productos'
     default:
-      return esVendedor ? '/vendedor/pedidos' : '/cliente/dashboard'
+      return esVendedor ? '/vendedor' : '/mensajes'
   }
 }
 

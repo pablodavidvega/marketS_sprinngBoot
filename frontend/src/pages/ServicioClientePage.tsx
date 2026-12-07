@@ -9,19 +9,19 @@ const TIPOS = ['Pregunta', 'Queja', 'Reclamo', 'Sugerencia', 'Devolución / Reem
 const FAQS = [
   {
     pregunta: '¿Cómo realizo una compra?',
-    respuesta: 'Explora el catálogo, agrega los productos al carrito y envía la solicitud al vendedor. Luego coordina con él por chat el pago y la entrega.',
+    respuesta: 'Entra al producto que te interesa y escríbele al vendedor desde el chat. Acuerden el pago y la entrega; cuando se concrete, el vendedor registra la venta y podrás calificar el producto.',
   },
   {
     pregunta: '¿Cómo se paga?',
     respuesta: 'MarketS no procesa pagos. El pago se acuerda directamente con el vendedor, por el medio que ambos prefieran.',
   },
   {
-    pregunta: '¿Cómo puedo hacer seguimiento de mi pedido?',
-    respuesta: 'Ingresa a "Mi cuenta" → "Mis pedidos" para ver el estado de tus compras y chatear con el vendedor para coordinar la entrega.',
+    pregunta: '¿Dónde veo mis compras?',
+    respuesta: 'En "Mi cuenta" → "Mis compras" aparecen las compras que los vendedores registraron a tu nombre. Desde ahí puedes calificar el producto o volver a la conversación.',
   },
   {
-    pregunta: '¿Puedo cancelar mi pedido?',
-    respuesta: 'Sí. Comunícate con el vendedor por el chat del pedido para acordar la cancelación; él la marcará como venta no realizada.',
+    pregunta: '¿Puedo cancelar una compra?',
+    respuesta: 'Sí. Mientras no se concrete, basta con avisarle al vendedor por el chat. MarketS no procesa pagos, así que cualquier devolución se acuerda directamente con él.',
   },
   {
     pregunta: '¿Cómo funciona el proceso de devolución?',
@@ -33,7 +33,7 @@ const FAQS = [
   },
   {
     pregunta: '¿Cómo contacto directamente con el vendedor?',
-    respuesta: 'Al realizar una compra, en la sección "Pedidos recibidos" del vendedor y "Mis pedidos" del cliente, se muestran los datos de contacto de ambas partes para coordinar el envío.',
+    respuesta: 'Desde el detalle del producto puedes escribirle directamente. Todas tus conversaciones quedan en "Mensajes", donde también pueden acordar un encuentro para la entrega.',
   },
 ]
 

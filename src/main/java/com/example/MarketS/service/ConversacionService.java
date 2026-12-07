@@ -6,10 +6,14 @@ import com.example.MarketS.exception.SolicitudInvalidaException;
 import com.example.MarketS.model.Conversacion;
 import com.example.MarketS.model.MensajeConversacion;
 import com.example.MarketS.model.Producto;
+import com.example.MarketS.model.ResenaComprador;
 import com.example.MarketS.model.User;
+import com.example.MarketS.model.Venta;
 import com.example.MarketS.repository.ConversacionRepository;
 import com.example.MarketS.repository.MensajeConversacionRepository;
 import com.example.MarketS.repository.ProductoRepository;
+import com.example.MarketS.repository.ResenaCompradorRepository;
+import com.example.MarketS.repository.VentaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 // Conversaciones por producto entre comprador y vendedor (modelo tipo Marketplace, ver
 // MS2version.md): el comprador escribe desde el detalle del producto y ambos siguen la charla
@@ -42,6 +47,9 @@ public class ConversacionService {
     private final NotificacionService notificacionService;
     private final EmailService emailService;
     private final FrontendLinkBuilder frontendLinkBuilder;
+    private final VentaRepository ventaRepository;
+    private final ResenaCompradorRepository resenaCompradorRepository;
+    private final ProductoService productoService;
 
     // Conversación del usuario (como comprador) sobre un producto. Si todavía no escribió,
     // devuelve conversacionId null y la lista vacía: la conversación se crea con el primer mensaje.
@@ -117,10 +125,103 @@ public class ConversacionService {
         return respuesta;
     }
 
+    // Resumen + ventas registradas en la conversación (para el encabezado de la bandeja).
     @Transactional(readOnly = true)
     public Map<String, Object> resumenConversacion(Long conversacionId, User usuario) {
         Conversacion conversacion = cargarParticipando(conversacionId, usuario);
-        return resumen(conversacion, usuario, 0L);
+        Map<String, Object> map = resumen(conversacion, usuario, 0L);
+        map.put("ventas", ventasDe(conversacion));
+        return map;
+    }
+
+    // El vendedor registra que le vendió el producto al comprador de esta conversación. Descuenta
+    // el stock y habilita las reseñas (producto por parte del comprador, comprador por parte del
+    // vendedor). MarketS no procesa el pago: esto es solo el registro de lo acordado.
+    @Transactional
+    public Map<String, Object> registrarVenta(Long conversacionId, User usuario, Integer cantidad) {
+        Conversacion c = cargarParticipando(conversacionId, usuario);
+        if (!c.getVendedor().getId().equals(usuario.getId())) {
+            throw new NoAutorizadoException("Solo el vendedor puede registrar la venta");
+        }
+        int unidades = cantidad != null ? cantidad : 1;
+        if (unidades < 1) throw new SolicitudInvalidaException("La cantidad debe ser al menos 1");
+
+        Producto producto = c.getProducto();
+        Long productoId = producto.getId();
+        String nombreProducto = producto.getNombre();
+        User comprador = c.getComprador();
+        String vendedorUsername = usuario.getUsername();
+
+        Venta venta = new Venta();
+        venta.setConversacion(c);
+        venta.setProducto(producto);
+        venta.setComprador(comprador);
+        venta.setVendedor(c.getVendedor());
+        venta.setCantidad(unidades);
+        venta.setPrecioUnitario(producto.getPrecio() != null ? producto.getPrecio() : 0.0);
+        venta.setFecha(LocalDateTime.now());
+        ventaRepository.save(venta);
+
+        // Último paso de escritura a propósito: reducirStock limpia el contexto de persistencia
+        // (UPDATE atómico con clearAutomatically) y, si no hay stock, su excepción revierte
+        // también la venta recién guardada.
+        if (producto.getStock() != null) {
+            productoService.reducirStock(productoId, unidades);
+        }
+
+        String mensaje = vendedorUsername + " registró la venta de \"" + nombreProducto + "\" a tu nombre. "
+                + "Ya puedes calificar el producto.";
+        notificacionService.crearDeConversacion(comprador, mensaje, "VENTA_REGISTRADA", productoId, conversacionId);
+        if (comprador.getEmail() != null && !comprador.getEmail().isBlank()) {
+            emailService.enviarCorreo(comprador.getEmail(), "Compra registrada: \"" + nombreProducto + "\" - MarketS",
+                    mensaje + "\n\nCalifica el producto: " + frontendLinkBuilder.producto(productoId));
+        }
+
+        return Map.of("ventaId", venta.getId(), "cantidad", unidades);
+    }
+
+    // El vendedor califica al comprador de una venta (una sola vez por venta).
+    @Transactional
+    public void calificarComprador(Long ventaId, User vendedor, Integer calificacion, String comentario) {
+        Venta venta = ventaRepository.findById(ventaId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Venta no encontrada"));
+        if (!venta.getVendedor().getId().equals(vendedor.getId())) {
+            throw new NoAutorizadoException("No autorizado");
+        }
+        if (calificacion == null || calificacion < 1 || calificacion > 5) {
+            throw new SolicitudInvalidaException("La calificación debe ser entre 1 y 5");
+        }
+        if (resenaCompradorRepository.existsByVentaId(ventaId)) {
+            throw new SolicitudInvalidaException("Ya calificaste al comprador de esta venta");
+        }
+        String texto = comentario != null && !comentario.isBlank() ? comentario.trim() : null;
+        if (texto != null && texto.length() > 500) texto = texto.substring(0, 500);
+
+        ResenaComprador r = new ResenaComprador();
+        r.setVenta(venta);
+        r.setVendedor(venta.getVendedor());
+        r.setComprador(venta.getComprador());
+        r.setCalificacion(calificacion);
+        r.setComentario(texto);
+        r.setFecha(LocalDateTime.now());
+        resenaCompradorRepository.save(r);
+    }
+
+    private List<Map<String, Object>> ventasDe(Conversacion c) {
+        List<Venta> ventas = ventaRepository.findByConversacion(c.getId());
+        if (ventas.isEmpty()) return List.of();
+        Set<Long> calificadas = Set.copyOf(resenaCompradorRepository.findVentaIdsCalificadas(
+                ventas.stream().map(Venta::getId).toList()));
+        return ventas.stream().map(v -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", v.getId());
+            m.put("cantidad", v.getCantidad());
+            m.put("precioUnitario", v.getPrecioUnitario());
+            m.put("total", v.getTotal());
+            m.put("fecha", v.getFecha().toString());
+            m.put("compradorCalificado", calificadas.contains(v.getId()));
+            return m;
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -214,9 +315,10 @@ public class ConversacionService {
         String producto = c.getProducto().getNombre();
         String resumen = texto.length() > 80 ? texto.substring(0, 80) + "…" : texto;
 
-        notificacionService.crearMensajeConversacion(
+        notificacionService.crearDeConversacion(
                 destinatario,
                 autor.getUsername() + " te escribió sobre \"" + producto + "\": " + resumen,
+                "NUEVO_MENSAJE_CONVERSACION",
                 c.getProducto().getId(),
                 c.getId());
 

@@ -1,10 +1,9 @@
 package com.example.MarketS.service;
 
 import com.example.MarketS.dto.ReputacionDTO;
-import com.example.MarketS.repository.DetallePedidoRepository;
-import com.example.MarketS.repository.PedidoRepository;
 import com.example.MarketS.repository.ResenaCompradorRepository;
 import com.example.MarketS.repository.ResenaRepository;
+import com.example.MarketS.repository.VentaRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -17,42 +16,39 @@ import java.util.Map;
 @Service
 public class ReputacionService {
 
-    // Con menos de este número de transacciones resueltas (exitosas + fallidas) se considera
-    // que no hay historial suficiente para un score confiable — se muestra "Nuevo".
+    // Con menos de este número de ventas registradas se considera que no hay historial
+    // suficiente para un score confiable — se muestra "Nuevo".
     private static final int MIN_TRANSACCIONES = 3;
 
-    private static final List<String> ESTADOS_EXITOSOS = List.of("RECIBIDO", "COMPLETADO_EXTERNO");
-    private static final List<String> ESTADOS_FALLIDOS = List.of("RECHAZADO_EXTERNO");
+    // MarketS 2.0 (ver MS2version.md): las transacciones son las ventas que el vendedor registra
+    // en sus conversaciones (ver Venta). Ya no existen ventas "fallidas" (el antiguo pedido
+    // rechazado), así que el score sale de las estrellas y, sin calificaciones, del historial.
+    private static final long FALLIDOS = 0L;
 
     private final ResenaRepository resenaRepository;
     private final ResenaCompradorRepository resenaCompradorRepository;
-    private final DetallePedidoRepository detallePedidoRepository;
-    private final PedidoRepository pedidoRepository;
+    private final VentaRepository ventaRepository;
 
     public ReputacionService(ResenaRepository resenaRepository,
                               ResenaCompradorRepository resenaCompradorRepository,
-                              DetallePedidoRepository detallePedidoRepository,
-                              PedidoRepository pedidoRepository) {
+                              VentaRepository ventaRepository) {
         this.resenaRepository = resenaRepository;
         this.resenaCompradorRepository = resenaCompradorRepository;
-        this.detallePedidoRepository = detallePedidoRepository;
-        this.pedidoRepository = pedidoRepository;
+        this.ventaRepository = ventaRepository;
     }
 
     public ReputacionDTO calcularVendedor(Long vendedorId) {
         double avgEstrellas = resenaRepository.avgCalificacionByVendedorId(vendedorId);
         long totalCalificaciones = resenaRepository.countByProductoVendedorId(vendedorId);
-        long exitosos = detallePedidoRepository.countPedidosDistinctByVendedorAndEstadoIn(vendedorId, ESTADOS_EXITOSOS);
-        long fallidos = detallePedidoRepository.countPedidosDistinctByVendedorAndEstadoIn(vendedorId, ESTADOS_FALLIDOS);
-        return calcular(avgEstrellas, totalCalificaciones, exitosos, fallidos);
+        long exitosos = ventaRepository.countByVendedorId(vendedorId);
+        return calcular(avgEstrellas, totalCalificaciones, exitosos, FALLIDOS);
     }
 
     public ReputacionDTO calcularComprador(Long compradorId) {
         double avgEstrellas = resenaCompradorRepository.avgCalificacionByCompradorId(compradorId);
         long totalCalificaciones = resenaCompradorRepository.countByCompradorId(compradorId);
-        long exitosos = pedidoRepository.countByUsuarioIdAndEstadoIn(compradorId, ESTADOS_EXITOSOS);
-        long fallidos = pedidoRepository.countByUsuarioIdAndEstadoIn(compradorId, ESTADOS_FALLIDOS);
-        return calcular(avgEstrellas, totalCalificaciones, exitosos, fallidos);
+        long exitosos = ventaRepository.countByCompradorId(compradorId);
+        return calcular(avgEstrellas, totalCalificaciones, exitosos, FALLIDOS);
     }
 
     // Batch: reputación de vendedores para una lista de ids en un número fijo de queries (3),
@@ -68,13 +64,12 @@ public class ReputacionService {
             long count = ((Number) row[2]).longValue();
             resenas.put(id, new double[]{ avg, count });
         });
-        Map<Long, Long> exitosos = aMapa(detallePedidoRepository.countPedidosDistinctAgrupadoPorVendedor(ESTADOS_EXITOSOS));
-        Map<Long, Long> fallidos = aMapa(detallePedidoRepository.countPedidosDistinctAgrupadoPorVendedor(ESTADOS_FALLIDOS));
+        Map<Long, Long> exitosos = aMapa(ventaRepository.countAgrupadoPorVendedor());
 
         Map<Long, ReputacionDTO> resultado = new HashMap<>();
         for (Long id : vendedorIds) {
             double[] stats = resenas.getOrDefault(id, new double[]{ 0.0, 0 });
-            resultado.put(id, calcular(stats[0], (long) stats[1], exitosos.getOrDefault(id, 0L), fallidos.getOrDefault(id, 0L)));
+            resultado.put(id, calcular(stats[0], (long) stats[1], exitosos.getOrDefault(id, 0L), FALLIDOS));
         }
         return resultado;
     }
@@ -90,13 +85,12 @@ public class ReputacionService {
             long count = ((Number) row[2]).longValue();
             resenas.put(id, new double[]{ avg, count });
         });
-        Map<Long, Long> exitosos = aMapa(pedidoRepository.countAgrupadoPorUsuarioYEstadoIn(ESTADOS_EXITOSOS));
-        Map<Long, Long> fallidos = aMapa(pedidoRepository.countAgrupadoPorUsuarioYEstadoIn(ESTADOS_FALLIDOS));
+        Map<Long, Long> exitosos = aMapa(ventaRepository.countAgrupadoPorComprador());
 
         Map<Long, ReputacionDTO> resultado = new HashMap<>();
         for (Long id : compradorIds) {
             double[] stats = resenas.getOrDefault(id, new double[]{ 0.0, 0 });
-            resultado.put(id, calcular(stats[0], (long) stats[1], exitosos.getOrDefault(id, 0L), fallidos.getOrDefault(id, 0L)));
+            resultado.put(id, calcular(stats[0], (long) stats[1], exitosos.getOrDefault(id, 0L), FALLIDOS));
         }
         return resultado;
     }
@@ -115,7 +109,8 @@ public class ReputacionService {
 
         Double normEstrellas = totalCalificaciones > 0 ? avgEstrellas / 5.0 : null;
         double tasaExito = (double) exitosos / resueltos;
-        double fraccion = normEstrellas != null ? (normEstrellas * 0.5 + tasaExito * 0.5) : tasaExito;
+        // Sin ventas fallidas la tasa de éxito siempre es 1: si hay calificaciones, mandan ellas.
+        double fraccion = normEstrellas != null ? normEstrellas : tasaExito;
 
         int score = (int) Math.round(fraccion * 100);
         String nivel = nivelDe(score);

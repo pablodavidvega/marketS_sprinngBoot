@@ -4,8 +4,9 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
+// Calificación que el vendedor le deja al comprador después de una venta (una por venta).
 @Table(name = "resenas_comprador",
-       uniqueConstraints = @UniqueConstraint(columnNames = {"pedido_id", "vendedor_id"}))
+       uniqueConstraints = @UniqueConstraint(columnNames = {"venta_id"}))
 public class ResenaComprador {
 
     @Id
@@ -13,8 +14,8 @@ public class ResenaComprador {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "pedido_id", nullable = false)
-    private Pedido pedido;
+    @JoinColumn(name = "venta_id", nullable = false)
+    private Venta venta;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "vendedor_id", nullable = false)
@@ -37,8 +38,8 @@ public class ResenaComprador {
 
     public Long getId() { return id; }
 
-    public Pedido getPedido() { return pedido; }
-    public void setPedido(Pedido pedido) { this.pedido = pedido; }
+    public Venta getVenta() { return venta; }
+    public void setVenta(Venta venta) { this.venta = venta; }
 
     public User getVendedor() { return vendedor; }
     public void setVendedor(User vendedor) { this.vendedor = vendedor; }

@@ -3,7 +3,7 @@ package com.example.MarketS.controller.api;
 import com.example.MarketS.model.Producto;
 import com.example.MarketS.model.Resena;
 import com.example.MarketS.model.User;
-import com.example.MarketS.repository.DetallePedidoRepository;
+import com.example.MarketS.repository.VentaRepository;
 import com.example.MarketS.repository.ProductoRepository;
 import com.example.MarketS.repository.ResenaRepository;
 import com.example.MarketS.security.UsuarioPrincipal;
@@ -22,23 +22,17 @@ import java.util.Map;
 @RequestMapping("/api/productos/{productoId}/resenas")
 public class ResenaApiController {
 
-    // Estados que representan una venta concretada, sea por MercadoPago o por fuera de la app
-    // (mismo criterio que VendedorApiController/AdminApiController/VendedorPublicController):
-    // RECIBIDO siempre viene después de PAGADO —el estado se sobreescribe, no se acumula— así
-    // que filtrar solo por PAGADO le quitaba la posibilidad de reseñar a cualquier comprador que
-    // ya hubiera confirmado recepción, y dejaba afuera del todo a las compras externas.
-    private static final List<String> ESTADOS_VENTA_CONCRETADA = List.of("PAGADO", "RECIBIDO", "COMPLETADO_EXTERNO");
 
     private final ResenaRepository resenaRepository;
     private final ProductoRepository productoRepository;
-    private final DetallePedidoRepository detallePedidoRepository;
+    private final VentaRepository ventaRepository;
 
     public ResenaApiController(ResenaRepository resenaRepository,
                                ProductoRepository productoRepository,
-                               DetallePedidoRepository detallePedidoRepository) {
+                               VentaRepository ventaRepository) {
         this.resenaRepository = resenaRepository;
         this.productoRepository = productoRepository;
-        this.detallePedidoRepository = detallePedidoRepository;
+        this.ventaRepository = ventaRepository;
     }
 
     // GET /api/productos/{productoId}/resenas — público, paginado real (usado por DetallePage
@@ -76,7 +70,7 @@ public class ResenaApiController {
             User usuario = UsuarioPrincipal.from(auth);
             if (usuario != null) {
                 yaReseno = resenaRepository.existsByProductoIdAndCompradorId(productoId, usuario.getId());
-                puedeResenar = !yaReseno && detallePedidoRepository.haCompradoProducto(productoId, usuario.getId(), ESTADOS_VENTA_CONCRETADA);
+                puedeResenar = !yaReseno && ventaRepository.haCompradoProducto(productoId, usuario.getId());
             }
         }
 
@@ -105,7 +99,7 @@ public class ResenaApiController {
         Producto producto = productoRepository.findById(productoId).orElse(null);
         if (producto == null) return ResponseEntity.notFound().build();
 
-        if (!detallePedidoRepository.haCompradoProducto(productoId, usuario.getId(), ESTADOS_VENTA_CONCRETADA)) {
+        if (!ventaRepository.haCompradoProducto(productoId, usuario.getId())) {
             return ResponseEntity.badRequest().body(Map.of("error", "Solo puedes calificar productos que hayas comprado"));
         }
 

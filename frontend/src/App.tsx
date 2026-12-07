@@ -18,11 +18,9 @@ const LoginPage = lazy(() => import('./pages/LoginPage'))
 const RegistroPage = lazy(() => import('./pages/RegistroPage'))
 const CompletarRegistroGooglePage = lazy(() => import('./pages/CompletarRegistroGooglePage'))
 const DetallePage = lazy(() => import('./pages/DetallePage'))
-const CarritoPage = lazy(() => import('./pages/CarritoPage'))
 const ClienteDashboardPage = lazy(() => import('./pages/cliente/DashboardPage'))
 const VendedorDashboardPage = lazy(() => import('./pages/vendedor/DashboardPage'))
 const VendedorProductosPage = lazy(() => import('./pages/vendedor/ProductosPage'))
-const VendedorPedidosPage = lazy(() => import('./pages/vendedor/PedidosPage'))
 const VendedorReportesPage = lazy(() => import('./pages/vendedor/ReportesPage'))
 const CargaMasivaPage = lazy(() => import('./pages/vendedor/CargaMasivaPage'))
 const EditarPerfilPage = lazy(() => import('./pages/EditarPerfilPage'))
@@ -42,7 +40,6 @@ const CategoriasPage = lazy(() => import('./pages/admin/CategoriasPage'))
 const UltimosProductosPage = lazy(() => import('./pages/UltimosProductosPage'))
 const ModeradorDashboardPage = lazy(() => import('./pages/moderador/DashboardPage'))
 const ModeradorProductosPage = lazy(() => import('./pages/moderador/ProductosPage'))
-const ModeradorPedidosPage = lazy(() => import('./pages/moderador/PedidosPage'))
 const ServicioClientePage = lazy(() => import('./pages/ServicioClientePage'))
 const TerminosPage = lazy(() => import('./pages/TerminosPage'))
 const MisFavoritosPage = lazy(() => import('./pages/MisFavoritosPage'))
@@ -79,7 +76,6 @@ export default function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/productos/recientes" element={<UltimosProductosPage />} />
           <Route path="/productos/:id" element={<DetallePage />} />
-          <Route path="/carrito" element={<CarritoPage />} />
           <Route path="/soporte" element={<ServicioClientePage />} />
           <Route path="/terminos" element={<TerminosPage />} />
           <Route path="/novedades/baja" element={<NovedadesBajaPage />} />
@@ -156,14 +152,6 @@ export default function App() {
             element={
               <ProtectedRoute roles={['VENDEDOR', 'ADMIN']}>
                 <VendedorProductosPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/vendedor/pedidos"
-            element={
-              <ProtectedRoute roles={['VENDEDOR', 'ADMIN']}>
-                <VendedorPedidosPage />
               </ProtectedRoute>
             }
           />
@@ -294,14 +282,6 @@ export default function App() {
             element={
               <ProtectedRoute roles={['MODERADOR', 'ADMIN']}>
                 <ModeradorProductosPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/moderador/pedidos"
-            element={
-              <ProtectedRoute roles={['MODERADOR', 'ADMIN']}>
-                <ModeradorPedidosPage />
               </ProtectedRoute>
             }
           />

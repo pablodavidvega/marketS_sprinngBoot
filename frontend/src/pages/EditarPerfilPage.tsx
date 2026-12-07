@@ -369,7 +369,7 @@ export default function EditarPerfilPage() {
           />
           <span className="text-sm text-gray-600">
             Recibir un resumen diario con los productos nuevos de MarketS (máximo un correo al día).
-            Los correos de tus pedidos y de tu cuenta llegan siempre.
+            Los correos de tus mensajes y de tu cuenta llegan siempre.
           </span>
         </label>
       </div>

@@ -43,7 +43,7 @@ export default function NovedadesBajaPage() {
             <h1 className="text-2xl font-bold text-gray-800 mb-2">Dejar de recibir novedades</h1>
             <p className="text-sm text-gray-500 mb-6">
               Vas a dejar de recibir el correo diario con los productos nuevos de MarketS. Los
-              correos de tus pedidos y de tu cuenta te siguen llegando.
+              correos de tus mensajes y de tu cuenta te siguen llegando.
             </p>
             {estado === 'error' && (
               <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm">

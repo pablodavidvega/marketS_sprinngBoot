@@ -39,4 +39,10 @@ public interface NotificacionRepository extends JpaRepository<Notificacion, Long
     boolean existeRecordatorioDesde(@Param("usuarioId") Long usuarioId, @Param("tipo") String tipo,
             @Param("pedidoId") Long pedidoId, @Param("productoId") Long productoId,
             @Param("vendedorId") Long vendedorId, @Param("desde") LocalDateTime desde);
+
+    // Dedup del recordatorio de mensajes sin responder: uno por usuario y conversación por día.
+    @Query("SELECT COUNT(n) > 0 FROM Notificacion n WHERE n.usuario.id = :usuarioId AND n.tipo = :tipo " +
+            "AND n.conversacionId = :conversacionId AND n.fechaCreacion >= :desde")
+    boolean existeRecordatorioConversacionDesde(@Param("usuarioId") Long usuarioId, @Param("tipo") String tipo,
+            @Param("conversacionId") Long conversacionId, @Param("desde") LocalDateTime desde);
 }

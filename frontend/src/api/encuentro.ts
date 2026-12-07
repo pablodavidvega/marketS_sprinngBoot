@@ -1,17 +1,17 @@
 import api from './axios'
 import type { Encuentro } from '../types'
 
-export const getEncuentro = (pedidoId: number, vendedorId: number) =>
-  api.get<Partial<Encuentro>>(`/api/pedidos/${pedidoId}/encuentro/${vendedorId}`)
+// Encuentro para la entrega dentro de una conversación por producto (uno por conversación).
+export const getEncuentro = (conversacionId: number) =>
+  api.get<Partial<Encuentro>>(`/api/conversaciones/${conversacionId}/encuentro`)
 
 export const guardarEncuentro = (
-  pedidoId: number,
-  vendedorId: number,
+  conversacionId: number,
   data: { lugar: string; fechaHora: string; nota?: string }
-) => api.put<Encuentro>(`/api/pedidos/${pedidoId}/encuentro/${vendedorId}`, data)
+) => api.put<Encuentro>(`/api/conversaciones/${conversacionId}/encuentro`, data)
 
-export const cancelarEncuentro = (pedidoId: number, vendedorId: number) =>
-  api.delete(`/api/pedidos/${pedidoId}/encuentro/${vendedorId}`)
+export const cancelarEncuentro = (conversacionId: number) =>
+  api.delete(`/api/conversaciones/${conversacionId}/encuentro`)
 
-export const confirmarEncuentro = (pedidoId: number, vendedorId: number) =>
-  api.post<Encuentro>(`/api/pedidos/${pedidoId}/encuentro/${vendedorId}/confirmar`)
+export const confirmarEncuentro = (conversacionId: number) =>
+  api.post<Encuentro>(`/api/conversaciones/${conversacionId}/encuentro/confirmar`)

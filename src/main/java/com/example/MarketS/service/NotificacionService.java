@@ -50,12 +50,13 @@ public class NotificacionService {
         repo.save(n);
     }
 
-    // Mensaje nuevo en una conversación por producto (ver Conversacion).
-    public void crearMensajeConversacion(User usuario, String mensaje, Long productoId, Long conversacionId) {
+    // Notificaciones de una conversación por producto (mensajes, encuentros, ventas): llevan el
+    // id de la conversación para que el frontend la abra directamente (ver Conversacion).
+    public void crearDeConversacion(User usuario, String mensaje, String tipo, Long productoId, Long conversacionId) {
         Notificacion n = new Notificacion();
         n.setUsuario(usuario);
         n.setMensaje(mensaje);
-        n.setTipo("NUEVO_MENSAJE_CONVERSACION");
+        n.setTipo(tipo);
         n.setProductoId(productoId);
         n.setConversacionId(conversacionId);
         n.setFechaCreacion(LocalDateTime.now());

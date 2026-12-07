@@ -5,6 +5,7 @@ import {
   type ConversacionResumen,
 } from '../api/conversaciones'
 import ChatConversacion from '../components/ChatConversacion'
+import PanelVentaConversacion from '../components/PanelVentaConversacion'
 import { buildImageUrl } from '../utils/image'
 import { formatMoneda } from '../utils/formato'
 import { formatTiempoNotificacion } from '../utils/notificaciones'
@@ -32,7 +33,8 @@ export default function MensajesPage() {
   const [pagina, setPagina] = useState(0)
   const [totalPaginas, setTotalPaginas] = useState(0)
   const [cargando, setCargando] = useState(true)
-  const [seleccionadaExtra, setSeleccionadaExtra] = useState<ConversacionResumen | null>(null)
+  // Detalle de la conversación abierta (incluye sus ventas); se pide aparte de la bandeja.
+  const [detalle, setDetalle] = useState<ConversacionResumen | null>(null)
 
   // Refresca la primera página (orden y no leídos); las páginas extra cargadas con "Ver más"
   // se conservan.
@@ -66,15 +68,15 @@ export default function MensajesPage() {
     setTotalPaginas(data.totalPaginas)
   }
 
-  const seleccionada = conversaciones.find(c => c.id === seleccionadaId) ?? seleccionadaExtra
+  const cargarDetalle = useCallback(() => {
+    if (seleccionadaId == null) return
+    getConversacion(seleccionadaId).then(r => setDetalle(r.data)).catch(() => setDetalle(null))
+  }, [seleccionadaId])
 
-  // Si se llega con ?conversacion=X (desde una notificación o un correo) y no está en la
-  // página cargada, se trae aparte para poder mostrar su encabezado.
-  useEffect(() => {
-    if (seleccionadaId == null || cargando) return
-    if (conversaciones.some(c => c.id === seleccionadaId)) return
-    getConversacion(seleccionadaId).then(r => setSeleccionadaExtra(r.data)).catch(() => setSeleccionadaExtra(null))
-  }, [seleccionadaId, cargando, conversaciones])
+  useEffect(() => { cargarDetalle() }, [cargarDetalle])
+
+  const seleccionada = (detalle && detalle.id === seleccionadaId ? detalle : null)
+    ?? conversaciones.find(c => c.id === seleccionadaId) ?? null
 
   function seleccionar(id: number | null) {
     setSearchParams(id == null ? {} : { conversacion: String(id) })
@@ -178,6 +180,9 @@ export default function MensajesPage() {
                   </>
                 )}
               </div>
+              {detalle && detalle.id === seleccionadaId && (
+                <PanelVentaConversacion conversacion={detalle} onActualizar={() => { cargarDetalle(); refrescar() }} />
+              )}
               <ChatConversacion
                 key={seleccionadaId}
                 claveHilo={`conversacion-${seleccionadaId}`}
@@ -186,7 +191,7 @@ export default function MensajesPage() {
                   await enviarMensaje(seleccionadaId, contenido)
                   refrescar()
                 }}
-                alturaClase="h-[420px]"
+                alturaClase="h-[380px]"
                 autoFocus
               />
             </>

@@ -74,6 +74,28 @@ public class ConversacionApiController {
         return ResponseEntity.ok(conversacionService.enviar(id, usuario(auth), contenido(body)));
     }
 
+    // POST /api/conversaciones/{id}/ventas {cantidad} — el vendedor registra la venta al comprador
+    @PostMapping("/{id}/ventas")
+    public ResponseEntity<Map<String, Object>> registrarVenta(@PathVariable Long id,
+                                                              @RequestBody(required = false) Map<String, Object> body,
+                                                              Authentication auth) {
+        Integer cantidad = body != null && body.get("cantidad") != null
+                ? Integer.valueOf(body.get("cantidad").toString())
+                : 1;
+        return ResponseEntity.ok(conversacionService.registrarVenta(id, usuario(auth), cantidad));
+    }
+
+    // POST /api/conversaciones/ventas/{ventaId}/calificar-comprador {calificacion, comentario}
+    @PostMapping("/ventas/{ventaId}/calificar-comprador")
+    public ResponseEntity<Map<String, Object>> calificarComprador(@PathVariable Long ventaId,
+                                                                  @RequestBody Map<String, Object> body,
+                                                                  Authentication auth) {
+        Integer calificacion = body.get("calificacion") != null ? Integer.valueOf(body.get("calificacion").toString()) : null;
+        String comentario = body.get("comentario") instanceof String s ? s : null;
+        conversacionService.calificarComprador(ventaId, usuario(auth), calificacion, comentario);
+        return ResponseEntity.ok(Map.of("mensaje", "Calificación registrada"));
+    }
+
     private static String contenido(Map<String, Object> body) {
         return body.get("contenido") instanceof String s ? s : null;
     }

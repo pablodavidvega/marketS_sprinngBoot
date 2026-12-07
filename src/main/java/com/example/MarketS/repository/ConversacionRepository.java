@@ -20,6 +20,13 @@ public interface ConversacionRepository extends JpaRepository<Conversacion, Long
             "WHERE c.id = :id")
     Optional<Conversacion> findByIdCompleta(@Param("id") Long id);
 
+    long countByFechaCreacionBefore(java.time.LocalDateTime antes);
+
+    // Conversaciones iniciadas antes de una fecha que no terminaron en venta (embudo del admin).
+    @Query("SELECT COUNT(c) FROM Conversacion c WHERE c.fechaCreacion < :antes " +
+            "AND NOT EXISTS (SELECT v.id FROM Venta v WHERE v.conversacion.id = c.id)")
+    long countSinVentaAntesDe(@Param("antes") java.time.LocalDateTime antes);
+
     // Bandeja de mensajes: conversaciones donde el usuario participa (como comprador o como
     // vendedor), la más reciente primero.
     @Query(value = "SELECT c FROM Conversacion c JOIN FETCH c.producto JOIN FETCH c.comprador JOIN FETCH c.vendedor " +

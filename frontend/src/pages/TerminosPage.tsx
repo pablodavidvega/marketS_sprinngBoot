@@ -70,7 +70,7 @@ export default function TerminosPage() {
           <h2 className="text-lg font-semibold text-gray-800 mb-2">7. Datos personales</h2>
           <p>
             Los datos que proporcionas (nombre, correo, teléfono, dirección) se usan para operar la plataforma,
-            procesar pedidos y permitir el contacto entre comprador y vendedor asociado a un pedido. No se
+            registrar ventas y permitir el contacto entre comprador y vendedor sobre un producto. No se
             comparten con terceros ajenos a la operación de MarketS salvo obligación legal.
           </p>
         </section>

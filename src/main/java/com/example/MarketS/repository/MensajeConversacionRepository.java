@@ -30,6 +30,15 @@ public interface MensajeConversacionRepository extends JpaRepository<MensajeConv
             "GROUP BY m.conversacion.id")
     List<Object[]> contarNoLeidosPorConversacion(@Param("ids") Collection<Long> ids, @Param("lectorId") Long lectorId);
 
+    // Último mensaje de cada conversación cuando sigue sin leer y se envió dentro de la ventana
+    // [desde, hasta] — para el recordatorio diario de mensajes sin responder.
+    @Query("SELECT m FROM MensajeConversacion m JOIN FETCH m.conversacion c JOIN FETCH c.producto " +
+            "JOIN FETCH c.comprador JOIN FETCH c.vendedor " +
+            "WHERE m.leido = false AND m.fechaEnvio BETWEEN :desde AND :hasta " +
+            "AND m.fechaEnvio = (SELECT MAX(m2.fechaEnvio) FROM MensajeConversacion m2 WHERE m2.conversacion.id = c.id)")
+    List<MensajeConversacion> findUltimosSinLeer(@Param("desde") java.time.LocalDateTime desde,
+                                                 @Param("hasta") java.time.LocalDateTime hasta);
+
     @Query("SELECT COUNT(m) FROM MensajeConversacion m " +
             "WHERE (m.conversacion.comprador.id = :usuarioId OR m.conversacion.vendedor.id = :usuarioId) " +
             "AND m.autor.id <> :usuarioId AND m.leido = false")

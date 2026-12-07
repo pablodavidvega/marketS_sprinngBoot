@@ -18,7 +18,7 @@ export default function NavbarTabs() {
           {isAuthenticated && hasRole('VENDEDOR') && (
             // Sin "end": se mantiene resaltada en toda la sección de vendedor (segunda fila
             // VendedorSubNav y sus páginas), no solo en /vendedor exacto — así el usuario ve que
-            // sigue "dentro" del perfil de vendedor al navegar a Carga masiva, Pedidos, etc.
+            // sigue "dentro" del perfil de vendedor al navegar a Carga masiva, Reportes, etc.
             <NavLink to="/vendedor" className={linkClass}>
               Dashboard Vendedor
             </NavLink>
@@ -47,9 +47,6 @@ export default function NavbarTabs() {
               </NavLink>
               <NavLink to="/moderador/productos" className={linkClass}>
                 Productos
-              </NavLink>
-              <NavLink to="/moderador/pedidos" className={linkClass}>
-                Pedidos
               </NavLink>
               <NavLink to="/moderador/reportes" className={linkClass}>
                 Reportes

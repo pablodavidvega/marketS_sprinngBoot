@@ -14,13 +14,7 @@ public class FrontendLinkBuilder {
     @Value("${app.frontend.url:http://localhost:3000}")
     private String frontendUrl;
 
-    public String pedido(boolean esVendedor, Long pedidoId) {
-        return frontendUrl + rutaPedidos(esVendedor) + "?pedido=" + pedidoId;
-    }
 
-    public String pedidoConFoco(boolean esVendedor, Long pedidoId, Long vendedorId, String foco) {
-        return frontendUrl + rutaPedidos(esVendedor) + "?pedido=" + pedidoId + "&vendedor=" + vendedorId + "&foco=" + foco;
-    }
 
     public String conversacion(Long conversacionId) {
         return frontendUrl + "/mensajes?conversacion=" + conversacionId;
@@ -60,7 +54,4 @@ public class FrontendLinkBuilder {
         return frontendUrl + "/novedades/baja?token=" + token;
     }
 
-    private String rutaPedidos(boolean esVendedor) {
-        return esVendedor ? "/vendedor/pedidos" : "/cliente/mis-pedidos";
-    }
 }

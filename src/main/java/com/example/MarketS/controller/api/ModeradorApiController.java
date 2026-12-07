@@ -1,9 +1,7 @@
 package com.example.MarketS.controller.api;
 
-import com.example.MarketS.dto.PedidoModeradorDTO;
 import com.example.MarketS.dto.ProductoResponseDTO;
 import com.example.MarketS.model.Producto;
-import com.example.MarketS.repository.PedidoRepository;
 import com.example.MarketS.repository.ProductoRepository;
 import com.example.MarketS.repository.UserRepository;
 import com.example.MarketS.service.DashboardStatsService;
@@ -25,7 +23,6 @@ import java.util.Map;
 public class ModeradorApiController {
 
     private final ProductoRepository productoRepository;
-    private final PedidoRepository   pedidoRepository;
     private final UserRepository      userRepository;
     private final DashboardStatsService dashboardStatsService;
 
@@ -86,39 +83,5 @@ public class ModeradorApiController {
                     return ResponseEntity.ok(Map.<String, Object>of("id", p.getId(), "activo", p.getActivo()));
                 })
                 .orElse(ResponseEntity.notFound().build());
-    }
-
-    // GET /api/moderador/pedidos — pedidos paginados, con filtro opcional de estado y búsqueda
-    // por comprador/ID. Antes traía TODOS los pedidos de la plataforma en una sola llamada
-    // (~37s con el catálogo actual) — ver comentario en PedidoRepository.findAllWithUsuarioFiltrado.
-    @GetMapping("/pedidos")
-    public ResponseEntity<Map<String, Object>> pedidos(
-            @RequestParam(required = false) String estado,
-            @RequestParam(required = false) String q,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "30") int size) {
-        Page<PedidoModeradorDTO> pagina = pedidoRepository.findAllWithUsuarioFiltrado(
-                (estado == null || estado.isBlank()) ? null : estado,
-                (q == null || q.isBlank()) ? null : q,
-                PageRequest.of(page, size));
-
-        List<Map<String, Object>> contenido = pagina.getContent().stream()
-                .map(p -> {
-                    Map<String, Object> m = new HashMap<>();
-                    m.put("id",        p.id());
-                    m.put("comprador", p.comprador());
-                    m.put("fecha",     p.fecha().toString());
-                    m.put("estado",    p.estado());
-                    m.put("total",     p.total());
-                    return m;
-                })
-                .toList();
-
-        return ResponseEntity.ok(Map.of(
-                "contenido", contenido,
-                "paginaActual", pagina.getNumber(),
-                "totalPaginas", pagina.getTotalPages(),
-                "totalElementos", pagina.getTotalElements()
-        ));
     }
 }

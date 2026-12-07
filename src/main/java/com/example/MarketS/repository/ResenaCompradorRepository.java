@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface ResenaCompradorRepository extends JpaRepository<ResenaComprador, Long> {
 
-    boolean existsByPedidoIdAndVendedorId(Long pedidoId, Long vendedorId);
+    boolean existsByVentaId(Long ventaId);
 
     long countByCompradorId(Long compradorId);
 
@@ -25,8 +25,7 @@ public interface ResenaCompradorRepository extends JpaRepository<ResenaComprador
     @Query("SELECT r.comprador.id, AVG(r.calificacion), COUNT(r) FROM ResenaComprador r GROUP BY r.comprador.id")
     List<Object[]> findEstadisticasAgrupadasPorComprador();
 
-    // Pedidos (de la lista dada) que este vendedor ya calificó — 1 sola query para evitar N+1
-    // al armar la lista de "pedidos recibidos".
-    @Query("SELECT r.pedido.id FROM ResenaComprador r WHERE r.vendedor.id = :vendedorId AND r.pedido.id IN :pedidoIds")
-    List<Long> findPedidoIdsCalificados(@Param("vendedorId") Long vendedorId, @Param("pedidoIds") List<Long> pedidoIds);
+    // Ventas (de la lista dada) que ya tienen calificación del comprador.
+    @Query("SELECT r.venta.id FROM ResenaComprador r WHERE r.venta.id IN :ventaIds")
+    List<Long> findVentaIdsCalificadas(@Param("ventaIds") List<Long> ventaIds);
 }

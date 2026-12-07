@@ -3,7 +3,7 @@ package com.example.MarketS.controller.api;
 import com.example.MarketS.dto.ProductoResponseDTO;
 import com.example.MarketS.model.Producto;
 import com.example.MarketS.model.User;
-import com.example.MarketS.repository.DetallePedidoRepository;
+import com.example.MarketS.repository.VentaRepository;
 import com.example.MarketS.repository.EnlaceSocialRepository;
 import com.example.MarketS.repository.ProductoRepository;
 import com.example.MarketS.repository.ResenaRepository;
@@ -24,14 +24,11 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class VendedorPublicController {
 
-    // Estados que representan una venta concretada (RECIBIDO siempre viene después de PAGADO,
-    // así que no hay doble conteo al incluir los tres).
-    private static final List<String> ESTADOS_VENTA_CONCRETADA = List.of("PAGADO", "RECIBIDO", "COMPLETADO_EXTERNO");
 
     private final UserRepository         userRepository;
     private final ProductoRepository     productoRepository;
     private final ResenaRepository       resenaRepository;
-    private final DetallePedidoRepository detallePedidoRepository;
+    private final VentaRepository ventaRepository;
     private final ReputacionService      reputacionService;
     private final EnlaceSocialRepository enlaceSocialRepository;
 
@@ -49,8 +46,8 @@ public class VendedorPublicController {
                     resp.put("totalProductos",  totalProductos);
                     resp.put("city",            u.getVendedor() != null ? u.getVendedor().getCity() : null);
                     resp.put("reputacion",      reputacionService.calcularVendedor(u.getId()));
-                    resp.put("totalVentas",     detallePedidoRepository.countPedidosDistinctByVendedorAndEstadoIn(u.getId(), ESTADOS_VENTA_CONCRETADA));
-                    resp.put("unidadesVendidas", detallePedidoRepository.sumUnidadesByVendedorAndEstadoIn(u.getId(), ESTADOS_VENTA_CONCRETADA));
+                    resp.put("totalVentas",     ventaRepository.countByVendedorId(u.getId()));
+                    resp.put("unidadesVendidas", ventaRepository.sumUnidadesByVendedor(u.getId()));
                     resp.put("enlaces", u.getVendedor() != null
                             ? enlaceSocialRepository.findByVendedorId(u.getVendedor().getId()).stream()
                                     .map(e -> Map.of("etiqueta", e.getEtiqueta(), "url", e.getUrl()))
@@ -96,7 +93,7 @@ public class VendedorPublicController {
         });
 
         Map<Long, Long> statsVentas = new HashMap<>();
-        detallePedidoRepository.findTotalVendidoByProductoIds(ids, ESTADOS_VENTA_CONCRETADA).forEach(row -> {
+        ventaRepository.findTotalVendidoByProductoIds(ids).forEach(row -> {
             Long pid   = ((Number) row[0]).longValue();
             long total = ((Number) row[1]).longValue();
             statsVentas.put(pid, total);

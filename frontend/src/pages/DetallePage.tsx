@@ -22,6 +22,7 @@ export default function DetallePage() {
   const [searchParams]  = useSearchParams()
   const navigate        = useNavigate()
   const preguntasRef    = useRef<HTMLDivElement>(null)
+  const resenasRef      = useRef<HTMLDivElement>(null)
   const { user, isAuthenticated } = useAuth()
   const { esFavorito, toggleFavorito } = useFavoritos()
   const [producto, setProducto] = useState<Producto | null>(null)
@@ -125,6 +126,12 @@ export default function DetallePage() {
     if (searchParams.get('foco') !== 'preguntas' || !preguntas) return
     preguntasRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [searchParams, preguntas])
+
+  // Deep-link "Calificar el producto" desde Mensajes / Mis compras (?foco=resenas).
+  useEffect(() => {
+    if (searchParams.get('foco') !== 'resenas' || !resenas) return
+    resenasRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [searchParams, resenas])
 
   if (loading) {
     return (
@@ -398,7 +405,7 @@ export default function DetallePage() {
 
       {/* ── Sección de reseñas ─────────────────────────────────────────────── */}
       {resenas && (
-        <div className="mt-12 border-t pt-8">
+        <div ref={resenasRef} className="mt-12 border-t pt-8">
           <h2 className="text-xl font-bold text-gray-800 mb-6">
             Reseñas {resenas.total > 0 && <span className="text-gray-400 font-normal text-base">({resenas.total})</span>}
           </h2>

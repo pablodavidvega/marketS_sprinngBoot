@@ -21,6 +21,15 @@ export interface PaginaMensajes {
   esMiProducto?: boolean
 }
 
+export interface VentaConversacion {
+  id: number
+  cantidad: number
+  precioUnitario: number
+  total: number
+  fecha: string
+  compradorCalificado: boolean
+}
+
 export interface ConversacionResumen {
   id: number
   productoId: number
@@ -36,6 +45,8 @@ export interface ConversacionResumen {
   ultimoMensaje: string | null
   fechaUltimoMensaje: string
   noLeidos: number
+  // Solo en GET /api/conversaciones/{id}
+  ventas?: VentaConversacion[]
 }
 
 export interface BandejaResponse {
@@ -67,3 +78,10 @@ export const getMensajesDeProducto = (productoId: number, page = 0) =>
 export const enviarMensajeDesdeProducto = (productoId: number, contenido: string) =>
   api.post<MensajeConversacion & { conversacionId: number }>(
     `/api/conversaciones/producto/${productoId}/mensajes`, { contenido })
+
+// El vendedor registra que le vendió el producto al comprador de la conversación.
+export const registrarVenta = (conversacionId: number, cantidad: number) =>
+  api.post<{ ventaId: number; cantidad: number }>(`/api/conversaciones/${conversacionId}/ventas`, { cantidad })
+
+export const calificarComprador = (ventaId: number, calificacion: number, comentario?: string) =>
+  api.post(`/api/conversaciones/ventas/${ventaId}/calificar-comprador`, { calificacion, comentario })

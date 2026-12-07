@@ -87,7 +87,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Page<Object[]> findAllPerfilProjectionFiltrado(@Param("rol") String rol, @Param("q") String q, Pageable pageable);
 
     // Igual que arriba pero con los datos de contacto que necesita el vendedor para coordinar
-    // la entrega (ver PedidoVendedorDTO / PedidoRepository.findByVendedorWithDetails).
+    // la entrega.
     @Query("SELECT u.id, u.username, u.email, u.phone, u.address FROM User u WHERE u.id IN :ids")
     List<Object[]> findContactInfoByIdIn(@Param("ids") List<Long> ids);
 
@@ -96,16 +96,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
             u.id,
             u.username,
             u.email,
-            COUNT(DISTINCT pr.id)                                                                         AS totalProductos,
-            COALESCE(SUM(CASE WHEN ped.estado_pedido = 'PAGADO' THEN d.cantidad          ELSE 0 END), 0) AS totalUnidades,
-            COALESCE(SUM(CASE WHEN ped.estado_pedido = 'PAGADO' THEN d.ganancia_vendedor ELSE 0 END), 0) AS gananciaTotal,
-            COALESCE(SUM(CASE WHEN ped.estado_pedido = 'PAGADO' THEN d.comision_app      ELSE 0 END), 0) AS comisionTotal,
-            COALESCE(SUM(CASE WHEN ped.estado_pedido = 'PAGADO' THEN d.precio_unitario * d.cantidad ELSE 0 END), 0) AS ingresosTotal
+            (SELECT COUNT(*) FROM producto pr WHERE pr.vendedor_id = u.id)                AS totalProductos,
+            COALESCE(SUM(v.cantidad), 0)                                                  AS totalUnidades,
+            COALESCE(SUM(v.precio_unitario * v.cantidad), 0)                              AS gananciaTotal,
+            0                                                                             AS comisionTotal,
+            COALESCE(SUM(v.precio_unitario * v.cantidad), 0)                              AS ingresosTotal
         FROM users u
         JOIN roles r ON u.rol_id = r.id
-        LEFT JOIN producto pr ON pr.vendedor_id = u.id
-        LEFT JOIN detalle_pedido d ON d.id_producto = pr.id
-        LEFT JOIN pedidos ped ON ped.id_pedido = d.id_pedido
+        LEFT JOIN venta v ON v.vendedor_id = u.id
         WHERE r.rolname = 'ROLE_VENDEDOR'
           AND u.is_active = true
         GROUP BY u.id, u.username, u.email

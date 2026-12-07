@@ -27,8 +27,8 @@ interface Resumen {
   gananciaTotal: number
   totalUnidades: number
   productoTop: string
-  totalPedidos: number
-  valorPromedioPedido: number
+  totalVentas: number
+  valorPromedioVenta: number
 }
 interface ReporteData {
   resumen: Resumen
@@ -78,8 +78,8 @@ function descargarPDF(data: ReporteData, periodo: string) {
     ['Ganancia neta', formatMonedaEntera(data.resumen.gananciaTotal)],
     ['Unidades vendidas', String(data.resumen.totalUnidades)],
     ['Producto estrella', data.resumen.productoTop],
-    ['Total pedidos', String(data.resumen.totalPedidos)],
-    ['Valor promedio por pedido', formatMonedaEntera(data.resumen.valorPromedioPedido)],
+    ['Total ventas', String(data.resumen.totalVentas)],
+    ['Valor promedio por venta', formatMonedaEntera(data.resumen.valorPromedioVenta)],
   ]
   autoTable(doc, {
     startY: 48,
@@ -283,13 +283,13 @@ export default function ReportesPage() {
                 color="bg-amber-500"
               />
               <KpiCard
-                icon="🧾" label="Total pedidos"
-                value={data.resumen.totalPedidos.toLocaleString('es-CO')}
+                icon="🧾" label="Total ventas"
+                value={data.resumen.totalVentas.toLocaleString('es-CO')}
                 color="bg-teal-500"
               />
               <KpiCard
-                icon="🎯" label="Valor promedio por pedido"
-                value={formatMonedaEntera(data.resumen.valorPromedioPedido)}
+                icon="🎯" label="Valor promedio por venta"
+                value={formatMonedaEntera(data.resumen.valorPromedioVenta)}
                 color="bg-purple-500"
               />
             </div>

@@ -99,9 +99,9 @@ export interface EmbudoAdmin {
   totalVendedores: number
   totalPublicaron: number
   totalCompraron: number
-  pedidosElegibles: number
-  pedidosAbandonados: number
-  tasaAbandonoCheckout: number | null
+  conversacionesElegibles: number
+  conversacionesSinVenta: number
+  tasaConversacionesSinVenta: number | null
   diasPromedioRegistroAPublicacion: number | null
   registrosPorSemana: PuntoSemana[]
 }
@@ -156,26 +156,6 @@ export interface CarritoItem {
   vendedorUsername: string | null
 }
 
-export interface DetallePedido {
-  productoId: number
-  productoNombre: string
-  productoImagen: string | null
-  precioUnitario: number
-  cantidad: number
-  subtotal: number
-  vendedorId: number | null
-  vendedorUsername: string | null
-  yaReseno: boolean
-}
-
-export interface PedidoResponse {
-  pedidoId: number
-  estado: string
-  total: number
-  fecha: string
-  detalles: DetallePedido[]
-}
-
 export interface Reputacion {
   estado: 'NUEVO' | 'CALCULADA'
   score: number | null
@@ -186,11 +166,28 @@ export interface Reputacion {
   transaccionesResueltas: number
 }
 
+// Compra = venta registrada por el vendedor a nombre del comprador (ver Venta en el backend).
+export interface Compra {
+  ventaId: number
+  conversacionId: number
+  productoId: number
+  productoNombre: string
+  productoImagen: string | null
+  vendedorId: number
+  vendedorUsername: string
+  cantidad: number
+  precioUnitario: number
+  total: number
+  fecha: string
+  yaReseno: boolean
+}
+
 export interface DashboardCliente {
   perfil: PerfilUsuario
-  pedidosRecientes: PedidoResponse[]
-  totalPedidos: number
-  pedidosPagados: number
+  compras: Compra[]
+  paginaActual: number
+  totalPaginas: number
+  totalCompras: number
   gastoTotal: number
   reputacion: Reputacion
 }
@@ -203,7 +200,8 @@ export interface DashboardAdmin {
   totalAdmins: number
   totalProductos: number
   productosActivos: number
-  totalPedidos: number
+  totalVentas: number
+  totalConversaciones: number
   reputacionVendedores: Record<string, number>
   reputacionCompradores: Record<string, number>
   totalFavoritos: number
@@ -213,7 +211,6 @@ export interface DashboardAdmin {
 
 export interface DashboardVendedor {
   gananciaTotal: number
-  comisionTotal: number
   totalVentas: number
   totalProductos: number
   reputacion: Reputacion
@@ -252,17 +249,6 @@ export interface VendedorProductosResponse {
   totalElementos: number
 }
 
-export interface ItemPedidoVendedor {
-  productoId: number
-  productoNombre: string
-  productoImagen: string | null
-  cantidad: number
-  precioUnitario: number
-  // Nula en pedidos de antes de que este campo existiera en la BD (columna agregada sin
-  // backfill) — el fallback en el render usa precioUnitario × cantidad (100%, comisión = 0).
-  gananciaVendedor: number | null
-}
-
 export interface ContactoResponse {
   id: number
   nombre: string
@@ -283,25 +269,6 @@ export interface AdminContactoData {
   pendientes: number
   enProceso: number
   resueltos: number
-}
-
-export interface PedidoVendedorResponse {
-  pedidoId: number
-  vendedorId: number
-  fecha: string
-  estado: string
-  compradorUsername: string
-  compradorEmail: string
-  compradorPhone: string
-  compradorAddress: string
-  compradorReputacion: Reputacion
-  puedeCalificarComprador: boolean
-  yaCalifiqueComprador: boolean
-  // Solo relevante si estado === 'ACORDADO_EXTERNO' y el pedido tiene productos de más de un
-  // vendedor: si YO ya resolví mi parte pero el pedido sigue en ACORDADO_EXTERNO porque otro
-  // vendedor del mismo pedido no resolvió la suya, no hay que mostrar de nuevo los botones.
-  yaResolviMiParte: boolean
-  items: ItemPedidoVendedor[]
 }
 
 export interface ResultadoCarga {
@@ -365,17 +332,6 @@ export interface NotificacionesTodasResponse {
   totalElementos: number
 }
 
-export interface ChatMensaje {
-  id: number
-  autorId: number
-  autorUsername: string
-  esVendedor: boolean
-  propio: boolean
-  contenido: string
-  fechaEnvio: string
-  leido: boolean
-}
-
 export interface Encuentro {
   id: number
   lugar: string
@@ -385,7 +341,6 @@ export interface Encuentro {
   propuestoPorId: number
   propuestoPorUsername: string
   puedeConfirmar: boolean
-  ventaExternaConfirmada: boolean
 }
 
 export interface Pregunta {

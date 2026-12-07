@@ -5,7 +5,7 @@ import com.example.MarketS.exception.SolicitudInvalidaException;
 import com.example.MarketS.exception.UsuarioConRelacionesException;
 import com.example.MarketS.model.Rol;
 import com.example.MarketS.model.User;
-import com.example.MarketS.repository.PedidoRepository;
+import com.example.MarketS.repository.VentaRepository;
 import com.example.MarketS.repository.ProductoRepository;
 import com.example.MarketS.repository.ResenaCompradorRepository;
 import com.example.MarketS.repository.ResenaRepository;
@@ -32,7 +32,7 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final RolRepository rolRepository;
     private final ProductoRepository productoRepository;
-    private final PedidoRepository pedidoRepository;
+    private final VentaRepository ventaRepository;
     private final ResenaRepository resenaRepository;
     private final ResenaCompradorRepository resenaCompradorRepository;
     private final EmailService emailService;
@@ -42,7 +42,7 @@ public class UserServiceImpl implements UserService {
                            RolRepository rolRepository,
                            PasswordEncoder passwordEncoder,
                            ProductoRepository productoRepository,
-                           PedidoRepository pedidoRepository,
+                           VentaRepository ventaRepository,
                            ResenaRepository resenaRepository,
                            ResenaCompradorRepository resenaCompradorRepository,
                            EmailService emailService,
@@ -51,7 +51,7 @@ public class UserServiceImpl implements UserService {
         this.rolRepository = rolRepository;
         this.passwordEncoder = passwordEncoder;
         this.productoRepository = productoRepository;
-        this.pedidoRepository = pedidoRepository;
+        this.ventaRepository = ventaRepository;
         this.resenaRepository = resenaRepository;
         this.resenaCompradorRepository = resenaCompradorRepository;
         this.emailService = emailService;
@@ -213,10 +213,10 @@ public class UserServiceImpl implements UserService {
         if (productoRepository.countByVendedorId(id) > 0) {
             motivos.add("tiene productos publicados");
         }
-        if (pedidoRepository.existsByUsuarioId(id)) {
-            motivos.add("tiene pedidos como comprador");
+        if (ventaRepository.existsByCompradorId(id)) {
+            motivos.add("tiene compras registradas");
         }
-        if (pedidoRepository.existsByProductoVendedorId(id)) {
+        if (ventaRepository.existsByVendedorId(id)) {
             motivos.add("tiene ventas registradas");
         }
         if (resenaRepository.existsByCompradorId(id)) {

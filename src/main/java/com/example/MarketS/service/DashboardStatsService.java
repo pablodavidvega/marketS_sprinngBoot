@@ -1,7 +1,8 @@
 package com.example.MarketS.service;
 
 import com.example.MarketS.repository.FavoritoRepository;
-import com.example.MarketS.repository.PedidoRepository;
+import com.example.MarketS.repository.ConversacionRepository;
+import com.example.MarketS.repository.VentaRepository;
 import com.example.MarketS.repository.ProductoRepository;
 import com.example.MarketS.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -13,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 // Estadísticas de dashboard compartidas entre AdminApiController y ModeradorApiController:
-// ambos mostraban el mismo subconjunto base (productos, pedidos, vendedores, usuarios,
+// ambos mostraban el mismo subconjunto base (productos, ventas, vendedores, usuarios,
 // favoritos, producto más guardado), con productoMasGuardado() literalmente duplicado en
 // los dos controllers.
 @Service
@@ -21,7 +22,8 @@ import java.util.Map;
 public class DashboardStatsService {
 
     private final ProductoRepository productoRepository;
-    private final PedidoRepository pedidoRepository;
+    private final VentaRepository ventaRepository;
+    private final ConversacionRepository conversacionRepository;
     private final UserRepository userRepository;
     private final FavoritoRepository favoritoRepository;
 
@@ -32,7 +34,8 @@ public class DashboardStatsService {
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("totalProductos", productoRepository.count());
         stats.put("productosActivos", productoRepository.countByActivoTrue());
-        stats.put("totalPedidos", pedidoRepository.count());
+        stats.put("totalVentas", ventaRepository.count());
+        stats.put("totalConversaciones", conversacionRepository.count());
         stats.put("totalVendedores", userRepository.countByRolRolname("ROLE_VENDEDOR"));
         stats.put("totalUsuarios", userRepository.count());
         stats.put("totalFavoritos", favoritoRepository.count());

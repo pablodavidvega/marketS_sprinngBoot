@@ -29,8 +29,8 @@ export const getMisEnlaces = () =>
 export const actualizarEnlaces = (enlaces: EnlaceSocial[]) =>
   api.put<EnlaceSocial[]>('/api/me/enlaces', { enlaces })
 
-export const getDashboardCliente = () =>
-  api.get<DashboardCliente>('/api/cliente/dashboard')
+export const getDashboardCliente = (page = 0, size = 10) =>
+  api.get<DashboardCliente>('/api/cliente/dashboard', { params: { page, size } })
 
 export const getDashboardAdmin = () =>
   api.get<DashboardAdmin>('/api/admin/dashboard')
