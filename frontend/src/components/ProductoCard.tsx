@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Producto } from '../types'
-import { useCarrito } from '../context/CarritoContext'
 import { useFavoritos } from '../context/FavoritosContext'
 import { useAuth } from '../context/AuthContext'
 import { buildImageUrl, buildThumbUrl } from '../utils/image'
@@ -17,7 +16,6 @@ interface Props {
 }
 
 function ProductoCard({ producto, prioridad = false }: Props) {
-  const { agregar } = useCarrito()
   const { isAuthenticated } = useAuth()
   const { esFavorito, toggleFavorito } = useFavoritos()
   const navigate    = useNavigate()
@@ -58,35 +56,6 @@ function ProductoCard({ producto, prioridad = false }: Props) {
   useEffect(() => () => {
     if (hoverTimer.current) clearTimeout(hoverTimer.current)
   }, [])
-
-  function handleAgregar(e: React.MouseEvent) {
-    e.preventDefault()
-    agregar({
-      productoId: producto.id,
-      nombre: producto.nombre,
-      precio: producto.precio,
-      imagen: imagenUrl,
-      cantidad: 1,
-      stock: producto.stock,
-      vendedorId: producto.vendedorId ?? null,
-      vendedorUsername: producto.vendedorUsername ?? null,
-    })
-  }
-
-  function handlePagar(e: React.MouseEvent) {
-    e.preventDefault()
-    agregar({
-      productoId: producto.id,
-      nombre: producto.nombre,
-      precio: producto.precio,
-      imagen: imagenUrl,
-      cantidad: 1,
-      stock: producto.stock,
-      vendedorId: producto.vendedorId ?? null,
-      vendedorUsername: producto.vendedorUsername ?? null,
-    })
-    navigate('/carrito')
-  }
 
   function handleToggleFavorito(e: React.MouseEvent) {
     e.preventDefault()
@@ -212,20 +181,9 @@ function ProductoCard({ producto, prioridad = false }: Props) {
         </Link>
       </div>
 
-      <button
-        onClick={handleAgregar}
-        disabled={producto.stock === 0}
-        className="btn-primary w-full mt-2 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {producto.stock === 0 ? 'Sin stock' : 'Agregar al carrito'}
-      </button>
-      <button
-        onClick={handlePagar}
-        disabled={producto.stock === 0}
-        className="btn-success w-full mt-1.5 py-1.5 text-xs"
-      >
-        {producto.stock === 0 ? 'Sin stock' : 'Comprar ahora'}
-      </button>
+      {producto.stock === 0 && (
+        <p className="text-xs font-medium text-red-600 mt-1">Agotado</p>
+      )}
     </div>
   )
 }

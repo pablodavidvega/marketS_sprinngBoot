@@ -22,6 +22,10 @@ public class FrontendLinkBuilder {
         return frontendUrl + rutaPedidos(esVendedor) + "?pedido=" + pedidoId + "&vendedor=" + vendedorId + "&foco=" + foco;
     }
 
+    public String conversacion(Long conversacionId) {
+        return frontendUrl + "/mensajes?conversacion=" + conversacionId;
+    }
+
     public String producto(Long productoId) {
         return frontendUrl + "/productos/" + productoId + "?foco=preguntas";
     }

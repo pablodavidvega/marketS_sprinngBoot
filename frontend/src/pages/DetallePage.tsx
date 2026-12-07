@@ -4,13 +4,13 @@ import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { getProducto, getResenas, crearResena } from '../api/productos'
 import { getPreguntas, crearPregunta, responderPregunta } from '../api/preguntas'
 import type { Producto, ResenasResponse, PreguntasResponse } from '../types'
-import { useCarrito } from '../context/CarritoContext'
 import { useAuth } from '../context/AuthContext'
 import { useFavoritos } from '../context/FavoritosContext'
-import { buildImageUrl, buildThumbUrl } from '../utils/image'
+import { buildImageUrl } from '../utils/image'
 import { formatMoneda } from '../utils/formato'
 import Stars from '../components/Stars'
 import ReputacionBar from '../components/ReputacionBar'
+import ContactarVendedor from '../components/ContactarVendedor'
 
 // ─── Tipo de ítem en el carrusel de medios ─────────────────────────────────
 type MediaItem =
@@ -21,15 +21,12 @@ export default function DetallePage() {
   const { id }          = useParams<{ id: string }>()
   const [searchParams]  = useSearchParams()
   const navigate        = useNavigate()
-  const { agregar }     = useCarrito()
   const preguntasRef    = useRef<HTMLDivElement>(null)
   const { user, isAuthenticated } = useAuth()
   const { esFavorito, toggleFavorito } = useFavoritos()
   const [producto, setProducto] = useState<Producto | null>(null)
   const [loading, setLoading]   = useState(true)
   const [activoIdx, setActivoIdx] = useState(0)
-  const [cantidad, setCantidad]   = useState(1)
-  const [agregado, setAgregado]   = useState(false)
 
   // Reseñas
   const [resenas, setResenas] = useState<ResenasResponse | null>(null)
@@ -156,24 +153,6 @@ export default function DetallePage() {
 
   const itemActivo = mediaItems[activoIdx] ?? null
 
-  // ── Carrito ──────────────────────────────────────────────────────────────
-  function handleAgregar() {
-    if (!producto) return
-    const primeraImagen = buildThumbUrl(producto) ?? mediaItems.find(m => m.type === 'image')?.url ?? null
-    agregar({
-      productoId: producto.id,
-      nombre:     producto.nombre,
-      precio:     producto.precio,
-      imagen:     primeraImagen,
-      cantidad,
-      stock:      producto.stock,
-      vendedorId: producto.vendedorId ?? null,
-      vendedorUsername: producto.vendedorUsername ?? null,
-    })
-    setAgregado(true)
-    setTimeout(() => setAgregado(false), 2000)
-  }
-
   async function handleEnviarResena(e: React.FormEvent) {
     e.preventDefault()
     if (calificacion === 0) { setErrorResena('Selecciona una calificación'); return }
@@ -237,22 +216,6 @@ export default function DetallePage() {
     }
   }
 
-  function handlePagar() {
-    if (!producto) return
-    const primeraImagen = buildThumbUrl(producto) ?? mediaItems.find(m => m.type === 'image')?.url ?? null
-    agregar({
-      productoId: producto.id,
-      nombre:     producto.nombre,
-      precio:     producto.precio,
-      imagen:     primeraImagen,
-      cantidad,
-      stock:      producto.stock,
-      vendedorId: producto.vendedorId ?? null,
-      vendedorUsername: producto.vendedorUsername ?? null,
-    })
-    navigate('/carrito')
-  }
-
   function handleToggleFavorito() {
     if (!producto) return
     if (!isAuthenticated) {
@@ -266,9 +229,12 @@ export default function DetallePage() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <button
         onClick={() => navigate(-1)}
-        className="inline-flex items-center gap-1 -ml-2 pl-2 pr-3 py-1 rounded-md text-sm font-medium text-gray-600 hover:text-primary-600 hover:bg-gray-100 transition-colors mb-4"
+        className="btn-secondary inline-flex items-center gap-2 text-sm py-1.5 px-4 mb-6 hover:text-primary-600"
       >
-        ← Volver
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+        </svg>
+        Volver
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -402,37 +368,18 @@ export default function DetallePage() {
             </div>
           )}
 
-          {/* Selector de cantidad */}
-          <div className="flex items-center gap-3 mt-2">
-            <label className="text-sm font-medium text-gray-700">Cantidad:</label>
-            <div className="flex items-center border border-gray-300 rounded-lg">
-              <button
-                onClick={() => setCantidad(q => Math.max(1, q - 1))}
-                className="px-3 py-1.5 text-gray-600 hover:bg-gray-100 rounded-l-lg"
-              >−</button>
-              <span className="px-4 py-1.5 text-gray-800 font-medium">{cantidad}</span>
-              <button
-                onClick={() => setCantidad(q => Math.min(producto.stock, q + 1))}
-                className="px-3 py-1.5 text-gray-600 hover:bg-gray-100 rounded-r-lg"
-              >+</button>
-            </div>
-            <span className="text-sm text-gray-500">{producto.stock} disponibles</span>
-          </div>
+          {/* Disponibilidad */}
+          {producto.stock > 0 ? (
+            <p className="text-sm font-medium text-emerald-700">
+              {producto.stock} {producto.stock === 1 ? 'disponible' : 'disponibles'}
+            </p>
+          ) : (
+            <p className="text-sm font-medium text-red-600">Agotado</p>
+          )}
 
-          <button
-            onClick={handleAgregar}
-            disabled={producto.stock === 0}
-            className={`btn-primary mt-2 ${agregado ? 'bg-green-600 hover:bg-green-700' : ''}`}
-          >
-            {producto.stock === 0 ? 'Sin stock' : agregado ? '¡Agregado!' : 'Agregar al carrito'}
-          </button>
-          <button
-            onClick={handlePagar}
-            disabled={producto.stock === 0}
-            className="btn-success mt-2"
-          >
-            {producto.stock === 0 ? 'Sin stock' : 'Comprar ahora'}
-          </button>
+          {/* Chat con el vendedor — reemplaza a "Agregar al carrito" y "Comprar ahora" */}
+          <ContactarVendedor productoId={producto.id} vendedorUsername={producto.vendedorUsername} />
+
           <button
             onClick={handleToggleFavorito}
             className="btn-secondary mt-2 flex items-center justify-center gap-2"

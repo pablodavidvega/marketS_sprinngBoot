@@ -46,6 +46,7 @@ const ModeradorPedidosPage = lazy(() => import('./pages/moderador/PedidosPage'))
 const ServicioClientePage = lazy(() => import('./pages/ServicioClientePage'))
 const TerminosPage = lazy(() => import('./pages/TerminosPage'))
 const MisFavoritosPage = lazy(() => import('./pages/MisFavoritosPage'))
+const MensajesPage = lazy(() => import('./pages/MensajesPage'))
 const VendedorPerfilPage = lazy(() => import('./pages/VendedorPerfilPage'))
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
@@ -87,6 +88,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MisFavoritosPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/mensajes"
+            element={
+              <ProtectedRoute>
+                <MensajesPage />
               </ProtectedRoute>
             }
           />

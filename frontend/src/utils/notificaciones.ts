@@ -46,6 +46,8 @@ export function destinoDeNotificacion(n: Notificacion, esVendedor: boolean): str
       : (esVendedorDestino ? '/vendedor/pedidos' : '/cliente/dashboard')
   }
   switch (n.tipo) {
+    case 'NUEVO_MENSAJE_CONVERSACION':
+      return n.conversacionId !== '' ? `/mensajes?conversacion=${n.conversacionId}` : '/mensajes'
     case 'NUEVA_PREGUNTA':
     case 'PREGUNTA_RESPONDIDA':
     case 'RECORDATORIO_PREGUNTA_SIN_RESPONDER':

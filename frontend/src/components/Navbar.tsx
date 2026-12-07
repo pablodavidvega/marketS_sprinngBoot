@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { useCarrito } from '../context/CarritoContext'
 import { useAppConfig } from '../context/AppConfigContext'
 import NotificacionesBell from './NotificacionesBell'
+import MensajesNavLink from './MensajesNavLink'
 import NavbarTabs from './NavbarTabs'
 import AdminSubNav from './AdminSubNav'
 import VendedorSubNav from './VendedorSubNav'
@@ -11,7 +11,6 @@ import { VENDEDOR_LINKS } from '../config/vendedorLinks'
 
 export default function Navbar() {
   const { isAuthenticated, hasRole, logout, user } = useAuth()
-  const { cantidadTotal } = useCarrito()
   const { nombreApp, logoUrl } = useAppConfig()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -54,17 +53,8 @@ export default function Navbar() {
               </Link>
             )}
 
-            {/* Cart */}
-            <Link to="/carrito" className="relative p-2 text-gray-600 hover:text-primary-600">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13l-1.5 6h13M7 13L5.4 5M17 19a2 2 0 100 4 2 2 0 000-4zm-8 0a2 2 0 100 4 2 2 0 000-4z" />
-              </svg>
-              {cantidadTotal > 0 && (
-                <span className="absolute -top-1 -right-1 bg-primary-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                  {cantidadTotal > 99 ? '99+' : cantidadTotal}
-                </span>
-              )}
-            </Link>
+            {/* Mensajes — reemplaza al carrito: las compras se coordinan por chat con el vendedor */}
+            {isAuthenticated && <MensajesNavLink />}
 
             {isAuthenticated ? (
               <div className="hidden md:flex items-center gap-2">
@@ -128,9 +118,12 @@ export default function Navbar() {
               <Link to="/mi-perfil" onClick={() => setOpen(false)} className="text-gray-700 py-1">Mi perfil</Link>
             )}
             {isAuthenticated && (
+              <Link to="/mensajes" onClick={() => setOpen(false)} className="text-gray-700 py-1">Mensajes</Link>
+            )}
+            {isAuthenticated && (
               <Link to="/favoritos" onClick={() => setOpen(false)} className="text-gray-700 py-1">Mis favoritos</Link>
             )}
-            {isAuthenticated && hasRole('VENDEDOR') && VENDEDOR_LINKS.map(({ to, label }) => (
+            {isAuthenticated && hasRole('VENDEDOR') && VENDEDOR_LINKS.filter(l => l.to !== '/mensajes').map(({ to, label }) => (
               <Link key={to} to={to} onClick={() => setOpen(false)} className="text-gray-700 py-1">{label}</Link>
             ))}
             {isAuthenticated && hasRole('MODERADOR') && !hasRole('ADMIN') && (

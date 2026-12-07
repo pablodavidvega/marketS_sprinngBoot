@@ -25,10 +25,10 @@ export const VENDEDOR_LINKS: VendedorLink[] = [
     iconClass: 'bg-orange-100 text-orange-600 group-hover:bg-orange-200',
   },
   {
-    to: '/vendedor/pedidos',
-    label: 'Pedidos recibidos',
-    icon: '🛍️',
-    description: 'Ver compras de tus productos y datos del comprador',
+    to: '/mensajes',
+    label: 'Mensajes',
+    icon: '💬',
+    description: 'Conversaciones con los interesados en tus productos',
     iconClass: 'bg-green-100 text-green-600 group-hover:bg-green-200',
   },
   {

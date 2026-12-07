@@ -50,6 +50,18 @@ public class NotificacionService {
         repo.save(n);
     }
 
+    // Mensaje nuevo en una conversación por producto (ver Conversacion).
+    public void crearMensajeConversacion(User usuario, String mensaje, Long productoId, Long conversacionId) {
+        Notificacion n = new Notificacion();
+        n.setUsuario(usuario);
+        n.setMensaje(mensaje);
+        n.setTipo("NUEVO_MENSAJE_CONVERSACION");
+        n.setProductoId(productoId);
+        n.setConversacionId(conversacionId);
+        n.setFechaCreacion(LocalDateTime.now());
+        repo.save(n);
+    }
+
     public List<Notificacion> listarRecientes(Long usuarioId) {
         return repo.findByUsuarioIdOrderByFechaCreacionDesc(usuarioId, PageRequest.of(0, 20));
     }

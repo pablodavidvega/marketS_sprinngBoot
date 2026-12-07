@@ -350,6 +350,7 @@ export interface Notificacion {
   productoId: number | ''
   vendedorId: number | ''
   rolDestino: 'COMPRADOR' | 'VENDEDOR' | ''
+  conversacionId: number | ''
 }
 
 export interface NotificacionesResponse {

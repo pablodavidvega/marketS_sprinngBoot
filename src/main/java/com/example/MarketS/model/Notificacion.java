@@ -57,4 +57,9 @@ public class Notificacion {
     // comprador, NUEVO_PEDIDO siempre al vendedor) o para notificaciones previas a este campo.
     @Column(name = "rol_destino")
     private String rolDestino;
+
+    // Solo para mensajes de conversaciones por producto (ver Conversacion): permite que el
+    // frontend abra directamente esa conversación en la bandeja de mensajes.
+    @Column(name = "conversacion_id")
+    private Long conversacionId;
 }
