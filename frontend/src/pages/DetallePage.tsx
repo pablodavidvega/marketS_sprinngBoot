@@ -352,7 +352,7 @@ export default function DetallePage() {
           )}
 
           {producto.descripcion && (
-            <p className="text-gray-600 leading-relaxed">{producto.descripcion}</p>
+            <p className="text-gray-600 leading-relaxed whitespace-pre-line break-words">{producto.descripcion}</p>
           )}
 
           {producto.tallas && producto.tallas.length > 0 && (
