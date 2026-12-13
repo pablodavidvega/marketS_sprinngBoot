@@ -17,7 +17,7 @@ import { extraerMensajeError } from '../../utils/errores'
 import { formatMoneda } from '../../utils/formato'
 import { useModalA11y } from '../../hooks/useModalA11y'
 import Paginador from '../../components/Paginador'
-import MarcaAutocomplete from '../../components/MarcaAutocomplete'
+import MarcaAutocomplete, { SIN_MARCA } from '../../components/MarcaAutocomplete'
 
 // ─── Slot reutilizable para imagen o video ─────────────────────────────────
 function MediaSlot({
@@ -179,7 +179,7 @@ export default function VendedorProductosPage() {
       precio:      String(p.precio),
       stock:       String(p.stock),
       categoriaId: String(p.categoriaId ?? ''),
-      marca:       p.marcaNombre ?? '',
+      marca:       p.marcaNombre ?? SIN_MARCA,
     })
     resetMedia()
     setError('')

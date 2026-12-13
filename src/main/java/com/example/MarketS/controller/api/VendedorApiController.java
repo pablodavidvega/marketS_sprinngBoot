@@ -359,12 +359,19 @@ public class VendedorApiController {
     // "Nike"/"nike", y si no existe se crea al vuelo — evita que marca quede como catálogo
     // cerrado que solo el admin puede ampliar (hoy no hay ningún endpoint para crear marcas).
     private void aplicarMarca(Producto producto, String marcaNombre) {
-        if (marcaNombre == null || marcaNombre.isBlank()) {
+        if (marcaNombre == null || marcaNombre.isBlank() || esSinMarca(marcaNombre)) {
             producto.setMarca(null);
             return;
         }
         String nombre = marcaNombre.trim();
         producto.setMarca(obtenerOCrearMarca(nombre));
+    }
+
+    // "Sin marca" (opción fija del frontend) y sus variantes escritas a mano significan producto
+    // sin marca: se guarda null en vez de crear una marca con ese nombre.
+    private static boolean esSinMarca(String marcaNombre) {
+        String v = marcaNombre.trim().toLowerCase();
+        return v.equals("sin marca") || v.equals("ninguna") || v.equals("ninguno");
     }
 
     // Dos vendedores pueden escribir la misma marca nueva al mismo tiempo (ej. "Nike" recién
