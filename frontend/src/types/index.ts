@@ -355,6 +355,8 @@ export interface Pregunta {
 export interface PreguntasResponse {
   total: number
   puedeResponder: boolean
+  // true si quien mira es el vendedor del producto: no puede hacerse preguntas a sí mismo.
+  esMiProducto?: boolean
   preguntas: Pregunta[]
   paginaActual: number
   totalPaginas: number

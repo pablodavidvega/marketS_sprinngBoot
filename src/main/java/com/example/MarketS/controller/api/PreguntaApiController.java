@@ -62,19 +62,21 @@ public class PreguntaApiController {
                 .toList();
 
         boolean puedeResponder = false;
+        boolean esMiProducto = false;
         if (auth != null && auth.isAuthenticated()) {
             User usuario = UsuarioPrincipal.from(auth);
             if (usuario != null) {
                 boolean esAdmin = "ROLE_ADMIN".equals(usuario.getRol().getRolname());
-                boolean esVendedorDelProducto = producto.getVendedor() != null
-                        && producto.getVendedor().getId().equals(usuario.getId());
-                puedeResponder = esAdmin || esVendedorDelProducto;
+                esMiProducto = esVendedorDe(producto, usuario);
+                puedeResponder = esAdmin || esMiProducto;
             }
         }
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("total", preguntaRepository.countByProductoId(productoId));
         respuesta.put("puedeResponder", puedeResponder);
+        // El frontend lo usa para ocultar el formulario "Preguntar" al dueño del producto.
+        respuesta.put("esMiProducto", esMiProducto);
         respuesta.put("preguntas", preguntas);
         respuesta.put("paginaActual", pagina.getNumber());
         respuesta.put("totalPaginas", pagina.getTotalPages());
@@ -92,6 +94,11 @@ public class PreguntaApiController {
 
         Producto producto = productoRepository.findById(productoId).orElse(null);
         if (producto == null) return ResponseEntity.notFound().build();
+
+        // El vendedor no se pregunta a sí mismo: las preguntas son de los interesados.
+        if (esVendedorDe(producto, usuario)) {
+            return ResponseEntity.status(403).body(Map.of("error", "No puedes hacer preguntas sobre tu propio producto"));
+        }
 
         String contenido = body.get("contenido") instanceof String s ? s.trim() : null;
         if (contenido == null || contenido.isEmpty()) {
@@ -152,10 +159,13 @@ public class PreguntaApiController {
         if (producto == null) return ResponseEntity.notFound().build();
 
         boolean esAdmin = "ROLE_ADMIN".equals(usuario.getRol().getRolname());
-        boolean esVendedorDelProducto = producto.getVendedor() != null
-                && producto.getVendedor().getId().equals(usuario.getId());
-        if (!esAdmin && !esVendedorDelProducto) {
+        if (!esAdmin && !esVendedorDe(producto, usuario)) {
             return ResponseEntity.status(403).body(Map.of("error", "No autorizado"));
+        }
+        // Nadie responde su propia pregunta (cubre preguntas que el vendedor haya hecho
+        // sobre su producto antes de que se bloqueara).
+        if (pregunta.getUsuario().getId().equals(usuario.getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "No puedes responder tu propia pregunta"));
         }
 
         String respuesta = body.get("respuesta") instanceof String s ? s.trim() : null;
@@ -185,6 +195,10 @@ public class PreguntaApiController {
         }
 
         return ResponseEntity.ok(toMap(pregunta));
+    }
+
+    private static boolean esVendedorDe(Producto producto, User usuario) {
+        return producto.getVendedor() != null && producto.getVendedor().getId().equals(usuario.getId());
     }
 
     private Map<String, Object> toMap(Pregunta p) {

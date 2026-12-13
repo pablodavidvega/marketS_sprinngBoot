@@ -485,7 +485,11 @@ export default function DetallePage() {
             Preguntas y respuestas {preguntas.total > 0 && <span className="text-gray-400 font-normal text-base">({preguntas.total})</span>}
           </h2>
 
-          {isAuthenticated ? (
+          {isAuthenticated && preguntas.esMiProducto ? (
+            <div className="bg-gray-50 border border-gray-200 text-gray-600 rounded-lg p-3 text-sm mb-6">
+              Este es tu producto: aquí respondes las preguntas de los interesados.
+            </div>
+          ) : isAuthenticated ? (
             <form onSubmit={handleEnviarPregunta} className="card mb-8">
               <h3 className="font-semibold text-gray-700 mb-3">¿Tienes una duda sobre este producto?</h3>
               <textarea
@@ -527,7 +531,7 @@ export default function DetallePage() {
                       <p className="text-xs font-medium text-primary-600 mb-0.5">Respuesta del vendedor</p>
                       <p className="text-sm text-gray-600">{p.respuesta}</p>
                     </div>
-                  ) : preguntas.puedeResponder ? (
+                  ) : preguntas.puedeResponder && p.usuarioUsername !== producto.vendedorUsername ? (
                     <div className="mt-2 ml-4">
                       <div className="flex gap-2">
                         <input
