@@ -62,7 +62,7 @@ export default function ContactarVendedor({ productoId, vendedorUsername }: Prop
   }
 
   if (esMiProducto === null) {
-    return <div className="h-40 rounded-2xl bg-gray-100 animate-pulse mt-2" />
+    return <div className="h-24 rounded-2xl bg-gray-100 animate-pulse mt-2" />
   }
 
   if (esMiProducto) {
@@ -81,9 +81,11 @@ export default function ContactarVendedor({ productoId, vendedorUsername }: Prop
         claveHilo={`producto-${productoId}`}
         cargarPagina={page => getMensajesDeProducto(productoId, page).then(r => r.data)}
         enviar={async contenido => { await enviarMensajeDesdeProducto(productoId, contenido) }}
-        placeholder="Hola, ¿sigue disponible?"
+        placeholder="Escribe tu pregunta..."
+        textoInicial="Hola, ¿sigue disponible?"
         textoVacio="Pregúntale lo que necesites y acuerden el pago y la entrega."
         alturaClase="h-56"
+        compactoSinMensajes
       />
     </div>
   )

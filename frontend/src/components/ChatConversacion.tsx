@@ -18,8 +18,14 @@ interface Props {
   // Cambia cuando el hilo es otro (p. ej. otra conversación en la bandeja): reinicia el estado.
   claveHilo: string
   placeholder?: string
+  // Mensaje sugerido que queda escrito (y editable) en la casilla cuando el hilo todavía no
+  // tiene mensajes, listo para enviar.
+  textoInicial?: string
   textoVacio?: string
   alturaClase?: string
+  // Mientras el hilo no tiene mensajes, el área de la conversación se reduce a una línea en vez
+  // de ocupar toda su altura (útil en el detalle del producto, antes del primer mensaje).
+  compactoSinMensajes?: boolean
   autoFocus?: boolean
 }
 
@@ -28,8 +34,10 @@ interface Props {
 export default function ChatConversacion({
   cargarPagina, enviar, claveHilo,
   placeholder = 'Escribe un mensaje...',
+  textoInicial,
   textoVacio = 'Sin mensajes aún.',
   alturaClase = 'h-72',
+  compactoSinMensajes = false,
   autoFocus = false,
 }: Props) {
   const [mensajes, setMensajes] = useState<MensajeConversacion[]>([])
@@ -42,6 +50,9 @@ export default function ChatConversacion({
   const listaRef = useRef<HTMLDivElement>(null)
   const pegadoAlFinalRef = useRef(true)
   const paginaAntiguaSiguienteRef = useRef(1)
+  const primeraCargaRef = useRef(true)
+  const textoInicialRef = useRef(textoInicial)
+  useEffect(() => { textoInicialRef.current = textoInicial })
   // Las funciones de carga cambian de identidad en cada render del padre; se guardan en un ref
   // para que el polling no se reinicie todo el tiempo.
   const cargarPaginaRef = useRef(cargarPagina)
@@ -54,6 +65,8 @@ export default function ChatConversacion({
     setError('')
     paginaAntiguaSiguienteRef.current = 1
     pegadoAlFinalRef.current = true
+    primeraCargaRef.current = true
+    setTexto('')
   }, [claveHilo])
 
   const cargar = useCallback(async () => {
@@ -61,6 +74,13 @@ export default function ChatConversacion({
       const data = await cargarPaginaRef.current(0)
       setMensajes(prev => fusionar(prev, data.mensajes))
       if (paginaAntiguaSiguienteRef.current === 1) setHayMasAntiguos(data.hayMasAntiguos)
+      // Solo en la primera carga del hilo: si está vacío, deja escrito el mensaje sugerido
+      // (sin pisar lo que el usuario ya haya empezado a escribir).
+      if (primeraCargaRef.current) {
+        primeraCargaRef.current = false
+        const sugerido = textoInicialRef.current
+        if (sugerido && data.mensajes.length === 0) setTexto(prev => prev || sugerido)
+      }
     } catch { /* silencioso: el polling reintenta */ } finally {
       setCargando(false)
     }
@@ -120,17 +140,19 @@ export default function ChatConversacion({
     }
   }
 
+  const compacto = compactoSinMensajes && mensajes.length === 0
+
   return (
     <div className="flex flex-col rounded-2xl overflow-hidden border border-gray-200 bg-white">
       <div
         ref={listaRef}
         onScroll={handleScroll}
-        className={`${alturaClase} overflow-y-auto bg-gray-50 p-3 flex flex-col gap-2`}
+        className={`${compacto ? '' : alturaClase} overflow-y-auto bg-gray-50 ${compacto ? 'px-3 py-2' : 'p-3'} flex flex-col gap-2`}
       >
         {cargando ? (
-          <p className="text-center text-sm text-gray-400 py-4">Cargando...</p>
+          <p className={`text-center text-sm text-gray-400 ${compacto ? '' : 'py-4'}`}>Cargando...</p>
         ) : mensajes.length === 0 ? (
-          <p className="text-center text-sm text-gray-400 py-4 my-auto">{textoVacio}</p>
+          <p className={`text-center text-sm text-gray-400 ${compacto ? '' : 'py-4 my-auto'}`}>{textoVacio}</p>
         ) : (
           <>
             {hayMasAntiguos && (
