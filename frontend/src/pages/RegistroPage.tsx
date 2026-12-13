@@ -5,6 +5,7 @@ import { getEstadoRegistro, validarToken } from '../api/invitaciones'
 import { useAuth } from '../context/AuthContext'
 import GoogleLoginButton from '../components/GoogleLoginButton'
 import PasswordInput from '../components/PasswordInput'
+import { rutaInicioPorRol } from '../utils/rutaInicio'
 import type { EstadoRegistro, ValidacionInvitacion } from '../types'
 
 const initialForm = {
@@ -87,9 +88,7 @@ export default function RegistroPage() {
       const { data } = await googleLogin(idToken)
       if (!data.needsCompletion) {
         login(data.email!, data.role!, data.token!)
-        if (data.role === 'ADMIN') navigate('/admin/dashboard')
-        else if (data.role === 'VENDEDOR') navigate('/vendedor')
-        else navigate('/')
+        navigate(rutaInicioPorRol(data.role!))
       } else {
         navigate('/completar-registro-google', {
           state: {

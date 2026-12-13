@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { googleCompletarRegistro } from '../api/auth'
 import { useAuth } from '../context/AuthContext'
+import { rutaInicioPorRol } from '../utils/rutaInicio'
 
 interface EstadoNavegacion {
   pendingToken?: string
@@ -59,9 +60,7 @@ export default function CompletarRegistroGooglePage() {
         aceptaTerminos: form.aceptaTerminos,
       })
       login(data.email, data.role, data.token)
-      if (data.role === 'ADMIN') navigate('/admin/dashboard')
-      else if (data.role === 'VENDEDOR') navigate('/vendedor')
-      else navigate('/')
+      navigate(rutaInicioPorRol(data.role))
     } catch (err: unknown) {
       const data = (err as { response?: { data?: { error?: string } } })?.response?.data
       setError(data?.error ?? 'Error al completar el registro. Intenta de nuevo.')

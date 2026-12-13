@@ -4,12 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { login as loginApi, googleLogin } from '../api/auth'
 import GoogleLoginButton from '../components/GoogleLoginButton'
 import PasswordInput from '../components/PasswordInput'
-
-function redirigirPorRol(navigate: ReturnType<typeof useNavigate>, role: string) {
-  if (role === 'ADMIN') navigate('/admin/dashboard')
-  else if (role === 'VENDEDOR') navigate('/vendedor')
-  else navigate('/')  // CLIENTE → home (tienda), no panel de cuenta
-}
+import { rutaInicioPorRol } from '../utils/rutaInicio'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -26,7 +21,7 @@ export default function LoginPage() {
 
   function irDespuesDeLogin(role: string) {
     if (destinoOriginal) navigate(destinoOriginal, { replace: true })
-    else redirigirPorRol(navigate, role)
+    else navigate(rutaInicioPorRol(role))
   }
 
   async function handleSubmit(e: React.FormEvent) {
